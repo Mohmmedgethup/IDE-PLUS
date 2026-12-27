@@ -1,6 +1,7 @@
 package com.mohammed.ideplus;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -127,7 +128,10 @@ public class ProjectActivity extends Activity {
 
         try {
             createStructure(project, packageName, language);
-            Toast.makeText(this, "Project created successfully", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Project created successfully", Toast.LENGTH_SHORT).show();
+            Intent openProject = new Intent(this, ProjectExplorerActivity.class);
+            openProject.putExtra(ProjectExplorerActivity.EXTRA_PROJECT_PATH, project.getCanonicalPath());
+            startActivity(openProject);
             finish();
         } catch (IOException e) {
             deleteTree(project);

@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 
 public class ProjectExplorerActivity extends Activity {
+    public static final String EXTRA_PROJECT_PATH = "com.mohammed.ideplus.PROJECT_PATH";
     private LinearLayout list;
     private TextView pathLabel;
     private File projectsRoot;
@@ -31,6 +32,19 @@ public class ProjectExplorerActivity extends Activity {
         super.onCreate(state);
         projectsRoot = getExternalFilesDir("IDE_PLUS/Projects");
         if (projectsRoot == null) projectsRoot = new File(getFilesDir(), "IDE_PLUS/Projects");
+        String requestedPath = getIntent().getStringExtra(EXTRA_PROJECT_PATH);
+        if (requestedPath != null) {
+            try {
+                File requestedProject = new File(requestedPath).getCanonicalFile();
+                String rootPath = projectsRoot.getCanonicalPath() + File.separator;
+                if (requestedProject.getPath().startsWith(rootPath) &&
+                    requestedProject.isDirectory() &&
+                    new File(requestedProject, ".ideplus-project").isFile()) {
+                    openProject(requestedProject);
+                    return;
+                }
+            } catch (Exception ignored) { }
+        }
         showProjects();
     }
 
