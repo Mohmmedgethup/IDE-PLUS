@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application
+    <uses-permission android:name="android.permission.INTERNET" />
+<application
         android:allowBackup="true"
         android:label="IDE PLUS"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <activity android:name=".BuildManagerActivity" android:exported="false" />
         <activity android:name=".GradleManagerActivity" android:exported="false" />
         <activity android:name=".ProjectActivity" android:exported="false" />
         <activity android:name=".ProjectExplorerActivity" android:exported="false" />
