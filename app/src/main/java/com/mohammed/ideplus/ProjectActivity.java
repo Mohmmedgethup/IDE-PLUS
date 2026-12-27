@@ -1,0 +1,240 @@
+package com.mohammed.ideplus;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
+
+public class ProjectActivity extends Activity {
+    private EditText projectNameInput;
+    private EditText packageInput;
+    private Spinner languageSpinner;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(createScreen());
+    }
+
+    private View createScreen() {
+        int bg = Color.rgb(11, 18, 32);
+        int white = Color.rgb(248, 250, 252);
+        int muted = Color.rgb(148, 163, 184);
+        int blue = Color.rgb(59, 130, 246);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(bg);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(22), dp(24), dp(22), dp(28));
+        scroll.addView(page);
+
+        TextView back = label("‹  IDE PLUS", 15, blue, true);
+        page.addView(back);
+        back.setOnClickListener(v -> finish());
+
+        TextView title = label("Create new project", 26, white, true);
+        LinearLayout.LayoutParams titleParams = params(-1, -2);
+        titleParams.topMargin = dp(28);
+        page.addView(title, titleParams);
+        TextView subtitle = label("Set up an Android application workspace.", 14, muted, false);
+        page.addView(subtitle);
+
+        addFieldLabel(page, "PROJECT NAME", muted);
+        projectNameInput = new EditText(this);
+        projectNameInput.setSingleLine(true);
+        projectNameInput.setText("MyFirstApp");
+        projectNameInput.setTextColor(white);
+        projectNameInput.setHintTextColor(muted);
+        projectNameInput.setHint("Example: MyFirstApp");
+        addInput(page, projectNameInput);
+
+        addFieldLabel(page, "PACKAGE NAME", muted);
+        packageInput = new EditText(this);
+        packageInput.setSingleLine(true);
+        packageInput.setText("com.example.myfirstapp");
+        packageInput.setTextColor(white);
+        packageInput.setHintTextColor(muted);
+        packageInput.setHint("com.example.myapp");
+        addInput(page, packageInput);
+
+        addFieldLabel(page, "PROGRAMMING LANGUAGE", muted);
+        languageSpinner = new Spinner(this);
+        String[] languages = {"Java", "Kotlin"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, languages);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        languageSpinner.setAdapter(adapter);
+        languageSpinner.setPadding(dp(12), dp(4), dp(12), dp(4));
+        languageSpinner.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
+        page.addView(languageSpinner, params(-1, dp(52)));
+
+        TextView info = label("The project will be created in IDE PLUS/Projects inside this app's storage. You can access it from the project manager.", 13, muted, false);
+        LinearLayout.LayoutParams infoParams = params(-1, -2);
+        infoParams.topMargin = dp(18);
+        page.addView(info, infoParams);
+
+        Button create = new Button(this);
+        create.setText("Create project");
+        create.setTextColor(Color.WHITE);
+        create.setTextSize(16);
+        create.setAllCaps(false);
+        create.setBackgroundTintList(android.content.res.ColorStateList.valueOf(blue));
+        LinearLayout.LayoutParams createParams = params(-1, dp(54));
+        createParams.topMargin = dp(26);
+        page.addView(create, createParams);
+        create.setOnClickListener(v -> createProject());
+        return scroll;
+    }
+
+    private void createProject() {
+        String name = projectNameInput.getText().toString().trim();
+        String packageName = packageInput.getText().toString().trim();
+        String language = String.valueOf(languageSpinner.getSelectedItem());
+
+        if (!Pattern.matches("[A-Za-z][A-Za-z0-9_-]{1,39}", name)) {
+            projectNameInput.setError("Use 2-40 letters, numbers, _ or -; start with a letter.");
+            return;
+        }
+        if (!Pattern.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+", packageName)) {
+            packageInput.setError("Enter a valid package, e.g. com.example.myapp");
+            return;
+        }
+
+        File root = getExternalFilesDir("IDE_PLUS/Projects");
+        if (root == null) root = new File(getFilesDir(), "IDE_PLUS/Projects");
+        File project = new File(root, name);
+        if (project.exists()) {
+            projectNameInput.setError("A project with this name already exists.");
+            return;
+        }
+
+        try {
+            createStructure(project, packageName, language);
+            Toast.makeText(this, "Project created successfully", Toast.LENGTH_LONG).show();
+            finish();
+        } catch (IOException e) {
+            deleteTree(project);
+            Toast.makeText(this, "Could not create project: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void createStructure(File root, String packageName, String language) throws IOException {
+        String packagePath = packageName.replace('.', '/');
+        File javaDir = new File(root, "app/src/main/" + (language.equals("Kotlin") ? "kotlin/" : "java/") + packagePath);
+        File resDir = new File(root, "app/src/main/res/layout");
+        mkdir(new File(root, "gradle"));
+        mkdir(javaDir);
+        mkdir(resDir);
+        mkdir(new File(root, "app/src/main/res/values"));
+
+        write(root, "settings.gradle", "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\n" +
+            "dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\n" +
+            "rootProject.name = \"" + root.getName() + "\"\ninclude ':app'\n");
+
+        String rootGradle;
+        String appPlugins;
+        if (language.equals("Kotlin")) {
+            rootGradle = "plugins { id 'com.android.application' version '7.4.2' apply false; id 'org.jetbrains.kotlin.android' version '1.8.22' apply false }\n";
+            appPlugins = "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\n";
+        } else {
+            rootGradle = "plugins { id 'com.android.application' version '7.4.2' apply false }\n";
+            appPlugins = "plugins { id 'com.android.application' }\n";
+        }
+        write(root, "build.gradle", rootGradle);
+        write(root, "gradle.properties", "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n");
+        String appGradle = appPlugins + "\nandroid {\n    namespace '" + packageName + "'\n    compileSdk 33\n" +
+            "    defaultConfig { applicationId '" + packageName + "'; minSdk 21; targetSdk 28; versionCode 1; versionName '1.0' }\n" +
+            "    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }\n" +
+            (language.equals("Kotlin") ? "    kotlinOptions { jvmTarget = '1.8' }\n" : "") + "}\n";
+        write(root, "app/build.gradle", appGradle);
+        write(root, "app/src/main/AndroidManifest.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" android:label=\"" + root.getName() + "\"><activity android:name=\"." + (language.equals("Kotlin") ? "MainActivity" : "MainActivity") + "\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>\n");
+
+        if (language.equals("Kotlin")) {
+            String source = "package " + packageName + "\n\nimport android.app.Activity\nimport android.os.Bundle\nimport android.widget.TextView\n\nclass MainActivity : Activity() {\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        val message = TextView(this).apply { text = \"Hello from " + root.getName() + "\"; textSize = 22f; setPadding(32, 48, 32, 32) }\n        setContentView(message)\n    }\n}\n";
+            write(root, "app/src/main/kotlin/" + packagePath + "/MainActivity.kt", source);
+        } else {
+            String source = "package " + packageName + ";\n\nimport android.app.Activity;\nimport android.os.Bundle;\nimport android.widget.TextView;\n\npublic class MainActivity extends Activity {\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        TextView message = new TextView(this);\n        message.setText(\"Hello from " + root.getName() + "\");\n        message.setTextSize(22);\n        message.setPadding(32, 48, 32, 32);\n        setContentView(message);\n    }\n}\n";
+            write(root, "app/src/main/java/" + packagePath + "/MainActivity.java", source);
+        }
+        write(root, "README.md", "# " + root.getName() + "\n\nAndroid application project created with IDE PLUS.\n\nLanguage: " + language + "\nPackage: " + packageName + "\n\nOpen this folder in a compatible Android Gradle environment.\n");
+        write(root, ".ideplus-project", "name=" + root.getName() + "\nlanguage=" + language + "\npackage=" + packageName + "\n");
+    }
+
+    private void mkdir(File dir) throws IOException {
+        if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create " + dir.getPath());
+    }
+
+    private void write(File root, String relative, String content) throws IOException {
+        File file = new File(root, relative);
+        File parent = file.getParentFile();
+        if (parent != null) mkdir(parent);
+        FileOutputStream out = new FileOutputStream(file);
+        try { out.write(content.getBytes(StandardCharsets.UTF_8)); } finally { out.close(); }
+    }
+
+    private void deleteTree(File file) {
+        if (file == null || !file.exists()) return;
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) deleteTree(child);
+        }
+        file.delete();
+    }
+
+    private void addFieldLabel(LinearLayout page, String text, int color) {
+        TextView label = label(text, 11, color, true);
+        LinearLayout.LayoutParams p = params(-1, -2);
+        p.topMargin = dp(22);
+        p.bottomMargin = dp(7);
+        page.addView(label, p);
+    }
+
+    private void addInput(LinearLayout page, EditText input) {
+        input.setPadding(dp(14), dp(4), dp(14), dp(4));
+        input.setTextSize(15);
+        input.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
+        page.addView(input, params(-1, dp(52)));
+    }
+
+    private TextView label(String text, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    private LinearLayout.LayoutParams params(int width, int height) {
+        return new LinearLayout.LayoutParams(width, height);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}

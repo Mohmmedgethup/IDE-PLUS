@@ -8,6 +8,10 @@
         android:theme="@style/AppTheme">
 
         <activity
+            android:name=".ProjectActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".EditorActivity"
             android:exported="false" />
 

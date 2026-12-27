@@ -6,8 +6,11 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
+import java.io.File;
 
 public class MainActivity extends Activity {
+    private TextView workspaceStatus;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -16,18 +19,31 @@ public class MainActivity extends Activity {
         Button newProjectButton = findViewById(R.id.newProjectButton);
         Button openEditorButton = findViewById(R.id.openEditorButton);
         TextView versionText = findViewById(R.id.versionText);
+        workspaceStatus = findViewById(R.id.workspaceStatus);
 
-        versionText.setText("IDE PLUS  •  Version 1.0");
+        versionText.setText("IDE PLUS  •  Version 1.1");
 
-        View.OnClickListener openEditor = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Intent intent = new Intent(MainActivity.this, EditorActivity.class);
-                startActivity(intent);
-            }
-        };
+        newProjectButton.setOnClickListener(v ->
+            startActivity(new Intent(MainActivity.this, ProjectActivity.class))
+        );
+        openEditorButton.setOnClickListener(v ->
+            startActivity(new Intent(MainActivity.this, EditorActivity.class))
+        );
+    }
 
-        newProjectButton.setOnClickListener(openEditor);
-        openEditorButton.setOnClickListener(openEditor);
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (workspaceStatus == null) return;
+        File root = getExternalFilesDir("IDE_PLUS/Projects");
+        if (root == null) root = new File(getFilesDir(), "IDE_PLUS/Projects");
+        File[] projects = root.exists() ? root.listFiles() : null;
+        int count = 0;
+        if (projects != null) for (File file : projects) {
+            if (file.isDirectory() && new File(file, ".ideplus-project").exists()) count++;
+        }
+        workspaceStatus.setText(count == 0
+            ? "No projects yet. Create your first project to begin coding with IDE PLUS."
+            : count + (count == 1 ? " project created. Your workspace is ready." : " projects created. Your workspace is ready."));
     }
 }

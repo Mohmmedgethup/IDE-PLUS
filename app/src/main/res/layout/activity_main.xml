@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AIDE PLUS"
+            android:text="IDE PLUS"
             android:textColor="@color/white"
             android:textSize="30sp"
             android:textStyle="bold" />
@@ -86,16 +86,17 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="No projects yet"
+                android:text="My projects"
                 android:textColor="@color/white"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/workspaceStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Create your first project to begin coding with AIDE PLUS."
+                android:text="No projects yet"
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -105,7 +106,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="34dp"
             android:gravity="center"
-            android:text="Made for developers • AIDE PLUS"
+            android:text="Made for developers • IDE PLUS"
             android:textColor="@color/muted"
             android:textSize="12sp" />
     </LinearLayout>
