@@ -132,11 +132,11 @@ public class GradleManagerActivity extends Activity {
         for (String path : paths) {
             String source = read(new File(project, path));
             if (source == null) continue;
-            Matcher plugin = Pattern.compile("com\\.android\\.application['\\"]?\\s*(?:version\\s*)?['\\"]([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)['\\"]").matcher(source);
+            Matcher plugin = Pattern.compile("id\\s*'com\\.android\\.application'\\s*version\\s*'([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)'").matcher(source);
             if (plugin.find()) return plugin.group(1);
             Matcher coordinate = Pattern.compile("com\\.android\\.tools\\.build:gradle:([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)").matcher(source);
             if (coordinate.find()) return coordinate.group(1);
-            Matcher alias = Pattern.compile("agp\\s*=\\s*['\\"]([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)['\\"]").matcher(source);
+            Matcher alias = Pattern.compile("agp\\s*=\\s*\\x22([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)\\x22").matcher(source);
             if (alias.find()) return alias.group(1);
         }
         return null;
@@ -228,7 +228,7 @@ public class GradleManagerActivity extends Activity {
     private Button makeButton(String label, int color) {
         Button button = new Button(this);
         button.setText(label);
-        button.setTextAllCaps(false);
+        button.setAllCaps(false);
         button.setTextColor(Color.WHITE);
         button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));
         return button;
