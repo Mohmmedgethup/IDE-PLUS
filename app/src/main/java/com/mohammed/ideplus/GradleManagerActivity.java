@@ -30,6 +30,7 @@ public class GradleManagerActivity extends Activity {
     private final int white = Color.rgb(248, 250, 252);
     private final int muted = Color.rgb(148, 163, 184);
     private final int blue = Color.rgb(59, 130, 246);
+    // Supported Gradle choices for the currently implemented AGP 7.4.x profile.
     private static final String[] GRADLE_VERSIONS = {"7.5.1", "7.6.4"};
     private File projectsRoot;
     private LinearLayout content;
