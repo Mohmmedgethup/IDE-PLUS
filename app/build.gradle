@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.aideplus.amd'
+    namespace 'com.mohammed.ideplus'
     compileSdk 33
 
     defaultConfig {
-        applicationId 'com.aideplus.amd'
+        applicationId 'com.mohammed.ideplus'
         minSdk 21
         targetSdk 28
         versionCode 1
