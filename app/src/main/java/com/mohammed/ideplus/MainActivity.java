@@ -3,7 +3,6 @@ package com.mohammed.ideplus;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import java.io.File;
@@ -11,28 +10,22 @@ import java.io.File;
 public class MainActivity extends Activity {
     private TextView workspaceStatus;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-
         Button newProjectButton = findViewById(R.id.newProjectButton);
         Button openEditorButton = findViewById(R.id.openEditorButton);
         TextView versionText = findViewById(R.id.versionText);
         workspaceStatus = findViewById(R.id.workspaceStatus);
-
-        versionText.setText("IDE PLUS  •  Version 1.1");
-
+        versionText.setText("IDE PLUS  •  Version 1.2");
         newProjectButton.setOnClickListener(v ->
-            startActivity(new Intent(MainActivity.this, ProjectActivity.class))
-        );
+            startActivity(new Intent(MainActivity.this, ProjectActivity.class)));
+        openEditorButton.setText("Open Project Explorer");
         openEditorButton.setOnClickListener(v ->
-            startActivity(new Intent(MainActivity.this, EditorActivity.class))
-        );
+            startActivity(new Intent(MainActivity.this, ProjectExplorerActivity.class)));
     }
 
-    @Override
-    protected void onResume() {
+    @Override protected void onResume() {
         super.onResume();
         if (workspaceStatus == null) return;
         File root = getExternalFilesDir("IDE_PLUS/Projects");
