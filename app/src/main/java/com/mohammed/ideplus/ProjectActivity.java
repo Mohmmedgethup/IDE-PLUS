@@ -143,8 +143,19 @@ public class ProjectActivity extends Activity {
         String packagePath = packageName.replace('.', '/');
         File javaDir = new File(root, "app/src/main/" + (language.equals("Kotlin") ? "kotlin/" : "java/") + packagePath);
         File resDir = new File(root, "app/src/main/res/layout");
-        mkdir(new File(root, "gradle"));
+        mkdir(new File(root, "gradle/wrapper"));
         mkdir(javaDir);
+        copyAsset("gradle-wrapper.jar", new File(root, "gradle/wrapper/gradle-wrapper.jar"));
+        copyAsset("gradlew", new File(root, "gradlew"));
+        copyAsset("gradlew.bat", new File(root, "gradlew.bat"));
+        new File(root, "gradlew").setExecutable(true, false);
+        write(root, "gradle/wrapper/gradle-wrapper.properties",
+            "distributionBase=GRADLE_USER_HOME\n" +
+            "distributionPath=wrapper/dists\n" +
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-7.5.1-bin.zip\n" +
+            "networkTimeout=10000\n" +
+            "zipStoreBase=GRADLE_USER_HOME\n" +
+            "zipStorePath=wrapper/dists\n");
         mkdir(resDir);
         mkdir(new File(root, "app/src/main/res/values"));
 
@@ -180,6 +191,18 @@ public class ProjectActivity extends Activity {
         }
         write(root, "README.md", "# " + root.getName() + "\n\nAndroid application project created with IDE PLUS.\n\nLanguage: " + language + "\nPackage: " + packageName + "\n\nOpen this folder in a compatible Android Gradle environment.\n");
         write(root, ".ideplus-project", "name=" + root.getName() + "\nlanguage=" + language + "\npackage=" + packageName + "\n");
+    }
+
+    private void copyAsset(String assetName, File destination) throws IOException {
+        java.io.InputStream input = getAssets().open(assetName);
+        FileOutputStream output = new FileOutputStream(destination);
+        try {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        } finally {
+            try { input.close(); } finally { output.close(); }
+        }
     }
 
     private void mkdir(File dir) throws IOException {
