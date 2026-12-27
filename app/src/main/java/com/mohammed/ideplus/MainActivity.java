@@ -16,6 +16,7 @@ public class MainActivity extends Activity {
         Button newProjectButton = findViewById(R.id.newProjectButton);
         Button openEditorButton = findViewById(R.id.openEditorButton);
         Button gradleManagerButton = findViewById(R.id.gradleManagerButton);
+        Button buildManagerButton = findViewById(R.id.buildManagerButton);
         TextView versionText = findViewById(R.id.versionText);
         workspaceStatus = findViewById(R.id.workspaceStatus);
         versionText.setText("IDE PLUS  •  Version 1.3");
@@ -26,6 +27,8 @@ public class MainActivity extends Activity {
             startActivity(new Intent(MainActivity.this, ProjectExplorerActivity.class)));
         gradleManagerButton.setOnClickListener(v ->
             startActivity(new Intent(MainActivity.this, GradleManagerActivity.class)));
+        buildManagerButton.setOnClickListener(v ->
+            startActivity(new Intent(MainActivity.this, BuildManagerActivity.class)));
     }
 
     @Override protected void onResume() {
