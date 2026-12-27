@@ -5,6 +5,7 @@
         android:label="IDE PLUS"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <activity android:name=".GradleManagerActivity" android:exported="false" />
         <activity android:name=".ProjectActivity" android:exported="false" />
         <activity android:name=".ProjectExplorerActivity" android:exported="false" />
         <activity android:name=".EditorActivity" android:exported="false" />

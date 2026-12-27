@@ -66,6 +66,17 @@
             android:textColor="@color/white"
             android:textSize="15sp" />
 
+        <Button
+            android:id="@+id/gradleManagerButton"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="@color/surface"
+            android:text="Gradle Manager"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="15sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
