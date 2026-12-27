@@ -77,6 +77,17 @@
             android:textColor="@color/white"
             android:textSize="15sp" />
 
+        <Button
+            android:id="@+id/buildManagerButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="@color/accent"
+            android:text="Build APK"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="16sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
