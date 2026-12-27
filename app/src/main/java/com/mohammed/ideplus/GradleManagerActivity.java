@@ -6,9 +6,11 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.BufferedReader;
@@ -28,9 +30,11 @@ public class GradleManagerActivity extends Activity {
     private final int white = Color.rgb(248, 250, 252);
     private final int muted = Color.rgb(148, 163, 184);
     private final int blue = Color.rgb(59, 130, 246);
+    private static final String[] GRADLE_VERSIONS = {"7.5.1", "7.6.4"};
     private File projectsRoot;
     private LinearLayout content;
     private File selectedProject;
+    private Spinner versionSpinner;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -41,9 +45,8 @@ public class GradleManagerActivity extends Activity {
 
     private void showProjects() {
         selectedProject = null;
-        buildScreen("Gradle Manager", "Manage Gradle settings for your Android projects.");
-        addInfo("SUPPORTED BASELINE",
-            "AGP 7.4.2  •  Gradle 7.5.1  •  JDK 11\nThis is the verified toolchain used by the IDE PLUS build.");
+        buildScreen("Gradle Manager", "Manage the Gradle Wrapper version separately for each project.");
+        addInfo("SUPPORTED PROFILE", "Android Gradle Plugin 7.4.x • Gradle 7.5.1 or 7.6.4 • JDK 11");
         File[] projects = projectsRoot.exists() ? projectsRoot.listFiles() : null;
         if (projects == null || projects.length == 0) {
             addMessage("No IDE PLUS projects found. Create a project first.");
@@ -54,9 +57,9 @@ public class GradleManagerActivity extends Activity {
             if (!project.isDirectory() || !new File(project, ".ideplus-project").isFile()) continue;
             String agp = detectAgp(project);
             String gradle = detectGradle(project);
-            String status = "AGP " + (agp == null ? "not detected" : agp)
-                + "   •   Gradle " + (gradle == null ? "not configured" : gradle);
-            addItem(project.getName(), status, () -> showProject(project));
+            addItem(project.getName(),
+                "AGP " + (agp == null ? "not detected" : agp) + "   •   Gradle " + (gradle == null ? "not configured" : gradle),
+                () -> showProject(project));
         }
     }
 
@@ -78,19 +81,40 @@ public class GradleManagerActivity extends Activity {
 
         String agp = detectAgp(selectedProject);
         String gradle = detectGradle(selectedProject);
-        buildScreen(selectedProject.getName(), "Gradle configuration");
-        addInfo("ANDROID GRADLE PLUGIN", agp == null ? "Could not detect AGP version from build.gradle." : agp);
-        addInfo("GRADLE WRAPPER", gradle == null ? "Not configured for this project." : gradle);
+        buildScreen(selectedProject.getName(), "Project-specific Gradle configuration");
+        addInfo("ANDROID GRADLE PLUGIN", agp == null ? "Could not detect AGP version. No changes can be applied safely." : agp);
+        addInfo("CURRENT GRADLE", gradle == null ? "No Gradle Wrapper version configured." : gradle);
+
         if (agp != null && agp.startsWith("7.4")) {
-            addInfo("COMPATIBILITY", "AGP " + agp + " is supported by Gradle 7.5.1. The matching JDK requirement is 11.");
-            Button configure = makeButton(gradle != null && gradle.equals("7.5.1")
-                ? "Reapply Gradle 7.5.1" : "Use recommended Gradle 7.5.1", blue);
-            content.addView(configure, params(-1, dp(52)));
-            configure.setOnClickListener(v -> configureWrapper());
+            addInfo("COMPATIBILITY", "For AGP 7.4.x, choose Gradle 7.5.1 (recommended) or 7.6.4. Use JDK 11.");
+            TextView label = text("SELECT GRADLE VERSION", 11, muted, true);
+            LinearLayout.LayoutParams lp = params(-1, -2);
+            lp.topMargin = dp(5);
+            lp.bottomMargin = dp(7);
+            content.addView(label, lp);
+
+            versionSpinner = new Spinner(this);
+            String[] choices = {"7.5.1 — Recommended", "7.6.4 — Newer 7.x"};
+            ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, choices);
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            versionSpinner.setAdapter(adapter);
+            int selected = "7.6.4".equals(gradle) ? 1 : 0;
+            versionSpinner.setSelection(selected);
+            versionSpinner.setPadding(dp(10), dp(4), dp(10), dp(4));
+            versionSpinner.setBackground(round(surface, dp(10)));
+            LinearLayout.LayoutParams vp = params(-1, dp(52));
+            vp.bottomMargin = dp(12);
+            content.addView(versionSpinner, vp);
+
+            Button apply = makeButton("Apply selected Gradle version", blue);
+            content.addView(apply, params(-1, dp(52)));
+            apply.setOnClickListener(v -> applySelectedVersion());
         } else {
             addInfo("COMPATIBILITY CHECK",
-                "This AGP version is outside the currently verified IDE PLUS compatibility profile. No files were changed. Support for additional AGP/JDK combinations will be added with the JDK Manager.");
+                "This project is outside the currently supported AGP 7.4.x profile. The manager will not change its files. Broader AGP/JDK support will be added later.");
         }
+
         Button back = makeButton("Back to projects", surface);
         LinearLayout.LayoutParams bp = params(-1, dp(50));
         bp.topMargin = dp(12);
@@ -98,45 +122,53 @@ public class GradleManagerActivity extends Activity {
         back.setOnClickListener(v -> showProjects());
     }
 
-    private void configureWrapper() {
-        if (selectedProject == null) return;
+    private void applySelectedVersion() {
+        if (selectedProject == null || versionSpinner == null) return;
+        String agp = detectAgp(selectedProject);
+        if (agp == null || !agp.startsWith("7.4")) {
+            Toast.makeText(this, "Unsupported AGP version. No changes made.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String selected = versionSpinner.getSelectedItemPosition() == 1 ? GRADLE_VERSIONS[1] : GRADLE_VERSIONS[0];
         try {
-            String agp = detectAgp(selectedProject);
-            if (agp == null || !agp.startsWith("7.4")) {
-                Toast.makeText(this, "Unsupported AGP version. No changes made.", Toast.LENGTH_LONG).show();
+            String rootPath = projectsRoot.getCanonicalPath() + File.separator;
+            File project = selectedProject.getCanonicalFile();
+            if (!project.getPath().startsWith(rootPath) ||
+                !new File(project, ".ideplus-project").isFile()) {
+                Toast.makeText(this, "Invalid project path. No changes made.", Toast.LENGTH_LONG).show();
                 return;
             }
-            File wrapperDir = new File(selectedProject, "gradle/wrapper");
+            File wrapperDir = new File(project, "gradle/wrapper");
             if (!wrapperDir.exists() && !wrapperDir.mkdirs()) throw new Exception("Cannot create gradle/wrapper");
             File properties = new File(wrapperDir, "gradle-wrapper.properties");
-            String content =
+            String config =
                 "distributionBase=GRADLE_USER_HOME\n" +
                 "distributionPath=wrapper/dists\n" +
-                "distributionUrl=https\\://services.gradle.org/distributions/gradle-7.5.1-bin.zip\n" +
+                "distributionUrl=https\\://services.gradle.org/distributions/gradle-" + selected + "-bin.zip\n" +
                 "networkTimeout=10000\n" +
                 "validateDistributionUrl=true\n" +
                 "zipStoreBase=GRADLE_USER_HOME\n" +
                 "zipStorePath=wrapper/dists\n";
             FileOutputStream out = new FileOutputStream(properties);
-            try { out.write(content.getBytes(StandardCharsets.UTF_8)); }
+            try { out.write(config.getBytes(StandardCharsets.UTF_8)); }
             finally { out.close(); }
-            Toast.makeText(this, "Gradle 7.5.1 configured for " + selectedProject.getName(), Toast.LENGTH_LONG).show();
-            showProject(selectedProject);
+            Toast.makeText(this, "Gradle " + selected + " configured for " + project.getName(), Toast.LENGTH_LONG).show();
+            showProject(project);
         } catch (Exception e) {
             Toast.makeText(this, "Could not configure Gradle: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
     private String detectAgp(File project) {
-        String[] paths = {"build.gradle", "build.gradle.kts", "gradle/libs.versions.toml"};
+        String[] paths = {"build.gradle", "build.gradle.kts", "gradle/libs.versions.toml", "app/build.gradle", "app/build.gradle.kts"};
         for (String path : paths) {
             String source = read(new File(project, path));
             if (source == null) continue;
-            Matcher plugin = Pattern.compile("id\\s*'com\\.android\\.application'\\s*version\\s*'([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)'").matcher(source);
+            Matcher plugin = Pattern.compile("id\\s*['\\\"]com\\.android\\.application['\\\"]\\s*version\\s*['\\\"]([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)['\\\"]").matcher(source);
             if (plugin.find()) return plugin.group(1);
             Matcher coordinate = Pattern.compile("com\\.android\\.tools\\.build:gradle:([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)").matcher(source);
             if (coordinate.find()) return coordinate.group(1);
-            Matcher alias = Pattern.compile("agp\\s*=\\s*\\x22([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)\\x22").matcher(source);
+            Matcher alias = Pattern.compile("agp\\s*=\\s*['\\\"]([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)['\\\"]").matcher(source);
             if (alias.find()) return alias.group(1);
         }
         return null;
@@ -194,8 +226,7 @@ public class GradleManagerActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(15), dp(13), dp(15), dp(13));
         card.setBackground(round(surface, dp(12)));
-        TextView title = text(heading, 11, blue, true);
-        card.addView(title);
+        card.addView(text(heading, 11, blue, true));
         TextView body = text(detail, 14, white, false);
         LinearLayout.LayoutParams bp = params(-1, -2);
         bp.topMargin = dp(7);
@@ -221,9 +252,7 @@ public class GradleManagerActivity extends Activity {
         card.setOnClickListener(v -> action.run());
     }
 
-    private void addMessage(String value) {
-        content.addView(text(value, 14, muted, false));
-    }
+    private void addMessage(String value) { content.addView(text(value, 14, muted, false)); }
 
     private Button makeButton(String label, int color) {
         Button button = new Button(this);
@@ -250,11 +279,6 @@ public class GradleManagerActivity extends Activity {
         return d;
     }
 
-    private LinearLayout.LayoutParams params(int width, int height) {
-        return new LinearLayout.LayoutParams(width, height);
-    }
-
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
-    }
+    private LinearLayout.LayoutParams params(int width, int height) { return new LinearLayout.LayoutParams(width, height); }
+    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
 }
