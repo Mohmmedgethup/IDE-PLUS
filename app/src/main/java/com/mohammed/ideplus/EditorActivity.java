@@ -45,6 +45,8 @@ public class EditorActivity extends Activity {
     private int activeIndex = -1;
     private boolean highlighting;
     private boolean wordWrap = true;
+    private ArrayAdapter<String> completionAdapter;
+    private String activeCompletionMode = "";
     private final ArrayDeque<String> undoHistory = new ArrayDeque<>();
     private final ArrayDeque<String> redoHistory = new ArrayDeque<>();
     private boolean suppressHistory;
@@ -212,8 +214,9 @@ public class EditorActivity extends Activity {
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
             android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         codeEditor.setThreshold(2);
-        codeEditor.setAdapter(new ArrayAdapter<String>(this,
-            android.R.layout.simple_dropdown_item_1line, completionWords()));
+        completionAdapter = new ArrayAdapter<String>(this,
+            android.R.layout.simple_dropdown_item_1line, completionWords("java"));
+        codeEditor.setAdapter(completionAdapter);
         codeEditor.setHorizontallyScrolling(false);
         codeEditor.setHorizontalScrollBarEnabled(true);
         codeEditor.setDropDownHeight(dp(180));
@@ -686,15 +689,106 @@ public class EditorActivity extends Activity {
         return "com.example.app";
     }
 
-    private String[] completionWords() {
+    private void updateCompletionContext(Editable editable) {
+        if (codeEditor == null || activeFile() == null) return;
+        int cursor = codeEditor.getSelectionStart();
+        if (cursor < 0 || cursor > editable.length()) cursor = editable.length();
+
+        int tokenStart = cursor;
+        while (tokenStart > 0) {
+            char ch = editable.charAt(tokenStart - 1);
+            if (Character.isLetterOrDigit(ch) || ch == '_' || ch == '$' || ch == ':') tokenStart--;
+            else break;
+        }
+        String prefix = editable.subSequence(tokenStart, cursor).toString();
+        char beforeToken = tokenStart > 0 ? editable.charAt(tokenStart - 1) : '\0';
+        String ext = extension(activeFile());
+        String mode;
+
+        if ("xml".equals(ext)) {
+            String beforeCursor = editable.subSequence(0, cursor).toString();
+            int openTag = beforeCursor.lastIndexOf('<');
+            int closeTag = beforeCursor.lastIndexOf('>');
+            if (openTag > closeTag) {
+                mode = beforeToken == '<' ? "xml-tag" : "xml-attr";
+            } else {
+                mode = "xml";
+            }
+        } else if (beforeToken == '.') {
+            mode = "member";
+        } else if (beforeToken == '@') {
+            mode = "annotation";
+        } else if ("kt".equals(ext) || "kts".equals(ext)) {
+            mode = "kotlin";
+        } else {
+            mode = "java";
+        }
+
+        if (!mode.equals(activeCompletionMode)) {
+            activeCompletionMode = mode;
+            completionAdapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_dropdown_item_1line, completionWords(mode));
+            codeEditor.setAdapter(completionAdapter);
+        }
+        if (prefix.length() >= 2 && completionAdapter != null) {
+            completionAdapter.getFilter().filter(prefix);
+        }
+    }
+
+    private String[] completionWords(String mode) {
+        if ("xml-tag".equals(mode)) return new String[] {
+            "LinearLayout", "RelativeLayout", "FrameLayout", "ConstraintLayout",
+            "TextView", "EditText", "Button", "ImageView", "ImageButton",
+            "ScrollView", "HorizontalScrollView", "RecyclerView", "ProgressBar",
+            "Switch", "CheckBox", "RadioButton", "androidx.cardview.widget.CardView"
+        };
+        if ("xml-attr".equals(mode)) return new String[] {
+            "android:layout_width", "android:layout_height", "android:id",
+            "android:orientation", "android:gravity", "android:layout_gravity",
+            "android:text", "android:textSize", "android:textColor",
+            "android:background", "android:padding", "android:paddingStart",
+            "android:paddingEnd", "android:margin", "android:layout_margin",
+            "android:hint", "android:src", "android:contentDescription",
+            "android:visibility", "android:clickable", "android:focusable",
+            "match_parent", "wrap_content"
+        };
+        if ("xml".equals(mode)) return new String[] {
+            "LinearLayout", "ConstraintLayout", "FrameLayout", "TextView", "EditText",
+            "Button", "ImageView", "ScrollView", "android:layout_width",
+            "android:layout_height", "android:id", "android:orientation",
+            "match_parent", "wrap_content"
+        };
+        if ("member".equals(mode)) return new String[] {
+            "setText(", "getText()", "setTextColor(", "setTextSize(",
+            "setOnClickListener(", "setVisibility(", "setEnabled(",
+            "setBackground(", "setBackgroundColor(", "setPadding(",
+            "findViewById(", "getContext()", "getResources()",
+            "length()", "isEmpty()", "equals(", "toString()",
+            "add(", "remove(", "clear()", "size()", "get("
+        };
+        if ("annotation".equals(mode)) return new String[] {
+            "Override", "Deprecated", "SuppressWarnings", "Nullable", "NonNull",
+            "Keep", "RequiresApi", "TargetApi"
+        };
+        if ("kotlin".equals(mode)) return new String[] {
+            "fun", "val", "var", "class", "object", "interface", "enum",
+            "data", "sealed", "abstract", "override", "private", "public",
+            "protected", "internal", "return", "if", "else", "when", "for",
+            "while", "in", "is", "as", "this", "super", "null", "true", "false",
+            "suspend", "lateinit", "companion", "init", "by", "try", "catch",
+            "Activity", "Bundle", "onCreate", "setContentView", "findViewById"
+        };
         return new String[] {
-            "public", "private", "protected", "class", "interface", "enum", "void", "int",
-            "String", "boolean", "return", "if", "else", "for", "while", "new", "this",
-            "super", "static", "final", "package", "import", "extends", "implements",
-            "Activity", "Bundle", "onCreate", "setContentView", "findViewById",
-            "fun", "val", "var", "object", "override", "data", "when", "suspend",
-            "android", "layout_width", "layout_height", "match_parent", "wrap_content",
-            "orientation", "gravity", "text", "textSize", "id", "background", "padding"
+            "public", "private", "protected", "class", "interface", "enum",
+            "void", "int", "long", "float", "double", "boolean", "String",
+            "char", "byte", "short", "return", "if", "else", "for", "while",
+            "switch", "case", "try", "catch", "finally", "throw", "throws",
+            "new", "this", "super", "static", "final", "abstract", "package",
+            "import", "extends", "implements", "Activity", "AppCompatActivity",
+            "Bundle", "View", "TextView", "EditText", "Button", "LinearLayout",
+            "OnClickListener", "onCreate", "setContentView", "findViewById",
+            "setOnClickListener", "getApplicationContext", "Intent", "Toast",
+            "ArrayList", "HashMap", "Runnable", "Override", "Deprecated"
         };
     }
 
@@ -858,6 +952,7 @@ public class EditorActivity extends Activity {
                 pendingHistoryText = null;
                 saveCurrentBuffer();
                 if (!highlighting) highlight(editable);
+                updateCompletionContext(editable);
             }
         });
     }
