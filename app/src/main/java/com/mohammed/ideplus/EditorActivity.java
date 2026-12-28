@@ -146,12 +146,12 @@ public class EditorActivity extends Activity {
             if ("xml".equals(ext)) {
                 apply(editable, "<[^>]+>", COLOR_TAG);
                 apply(editable, "\\b[a-zA-Z_:][-a-zA-Z0-9_:.]*(?=\\s*=)", COLOR_KEYWORD);
-                apply(editable, ""(?:\\\\.|[^"\\\\])*"", COLOR_STRING);
+                apply(editable, "\"(?:\\\\.|[^\"\\\\])*\"", COLOR_STRING);
                 apply(editable, "<!--[\\s\\S]*?-->", COLOR_COMMENT);
             } else {
                 String keywords = "class|interface|enum|public|private|protected|static|final|void|int|long|float|double|boolean|char|byte|short|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|null|true|false|package|import|var|val|fun|object|when|is|in|as|data|override|abstract|const|suspend|lateinit|companion";
                 apply(editable, "\\b(" + keywords + ")\\b", COLOR_KEYWORD);
-                apply(editable, ""(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'", COLOR_STRING);
+                apply(editable, "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'", COLOR_STRING);
                 apply(editable, "//[^\\n]*|/\\*[\\s\\S]*?\\*/", COLOR_COMMENT);
                 apply(editable, "\\b\\d+(?:\\.\\d+)?[fFlL]?\\b", COLOR_NUMBER);
             }
