@@ -3,6 +3,10 @@ package com.mohammed.ideplus;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.text.Editable;
+import android.text.Spannable;
+import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -13,6 +17,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class EditorActivity extends Activity {
     public static final String EXTRA_FILE_PATH = "com.mohammed.ideplus.FILE_PATH";
@@ -20,6 +26,14 @@ public class EditorActivity extends Activity {
     private EditText codeEditor;
     private File currentFile;
     private File projectRoot;
+    private boolean highlighting;
+
+    private static final int COLOR_KEYWORD = Color.rgb(192, 132, 252);
+    private static final int COLOR_STRING = Color.rgb(134, 239, 172);
+    private static final int COLOR_COMMENT = Color.rgb(148, 163, 184);
+    private static final int COLOR_NUMBER = Color.rgb(251, 191, 36);
+    private static final int COLOR_TAG = Color.rgb(96, 165, 250);
+    private static final int COLOR_DEFAULT = Color.rgb(226, 232, 240);
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -44,6 +58,7 @@ public class EditorActivity extends Activity {
         }
         createScreen();
         loadFile();
+        installSyntaxHighlighting();
     }
 
     private void createScreen() {
@@ -72,19 +87,22 @@ public class EditorActivity extends Activity {
         location.setPadding(dp(4), dp(8), dp(4), dp(8));
         page.addView(location);
 
+        TextView language = label(languageLabel(), 10, Color.rgb(96, 165, 250), true);
+        language.setPadding(dp(4), 0, dp(4), dp(8));
+        page.addView(language);
+
         codeEditor = new EditText(this);
         codeEditor.setGravity(Gravity.TOP | Gravity.START);
         codeEditor.setTextSize(14);
         codeEditor.setTypeface(android.graphics.Typeface.MONOSPACE);
-        codeEditor.setTextColor(Color.rgb(226, 232, 240));
+        codeEditor.setTextColor(COLOR_DEFAULT);
         codeEditor.setHintTextColor(Color.rgb(100, 116, 139));
         codeEditor.setHint("// Write your code here");
         codeEditor.setPadding(dp(14), dp(14), dp(14), dp(14));
         codeEditor.setBackgroundColor(Color.rgb(15, 23, 42));
         codeEditor.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
-            android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS |
-            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         page.addView(codeEditor, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
     }
@@ -105,6 +123,64 @@ public class EditorActivity extends Activity {
         } catch (IOException e) {
             Toast.makeText(this, "Could not read file: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void installSyntaxHighlighting() {
+        codeEditor.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable editable) {
+                if (!highlighting) highlight(editable);
+            }
+        });
+        highlight(codeEditor.getText());
+    }
+
+    private void highlight(Editable editable) {
+        highlighting = true;
+        try {
+            ForegroundColorSpan[] old = editable.getSpans(0, editable.length(), ForegroundColorSpan.class);
+            for (ForegroundColorSpan span : old) editable.removeSpan(span);
+
+            String ext = extension();
+            if ("xml".equals(ext)) {
+                apply(editable, "<[^>]+>", COLOR_TAG);
+                apply(editable, "\\b[a-zA-Z_:][-a-zA-Z0-9_:.]*(?=\\s*=)", COLOR_KEYWORD);
+                apply(editable, ""(?:\\\\.|[^"\\\\])*"", COLOR_STRING);
+                apply(editable, "<!--[\\s\\S]*?-->", COLOR_COMMENT);
+            } else {
+                String keywords = "class|interface|enum|public|private|protected|static|final|void|int|long|float|double|boolean|char|byte|short|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|null|true|false|package|import|var|val|fun|object|when|is|in|as|data|override|abstract|const|suspend|lateinit|companion";
+                apply(editable, "\\b(" + keywords + ")\\b", COLOR_KEYWORD);
+                apply(editable, ""(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'", COLOR_STRING);
+                apply(editable, "//[^\\n]*|/\\*[\\s\\S]*?\\*/", COLOR_COMMENT);
+                apply(editable, "\\b\\d+(?:\\.\\d+)?[fFlL]?\\b", COLOR_NUMBER);
+            }
+        } finally {
+            highlighting = false;
+        }
+    }
+
+    private void apply(Editable editable, String expression, int color) {
+        Matcher matcher = Pattern.compile(expression).matcher(editable);
+        while (matcher.find()) {
+            editable.setSpan(new ForegroundColorSpan(color), matcher.start(), matcher.end(),
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
+    private String extension() {
+        String name = currentFile.getName();
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(java.util.Locale.US);
+    }
+
+    private String languageLabel() {
+        String ext = extension();
+        if ("java".equals(ext)) return "JAVA";
+        if ("kt".equals(ext) || "kts".equals(ext)) return "KOTLIN";
+        if ("xml".equals(ext)) return "XML";
+        if ("gradle".equals(ext)) return "GRADLE";
+        return ext.isEmpty() ? "TEXT" : ext.toUpperCase(java.util.Locale.US);
     }
 
     private void saveFile() {
