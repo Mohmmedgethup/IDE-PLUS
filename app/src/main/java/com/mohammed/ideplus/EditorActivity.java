@@ -123,7 +123,11 @@ public class EditorActivity extends Activity {
         page.setBackgroundColor(Color.rgb(11, 18, 32));
 
         LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        // Keep the editor toolbar physically left-to-right even when the device language is Arabic.
+        toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        toolbar.setTextDirection(View.TEXT_DIRECTION_LTR);
+        toolbar.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         TextView drawerButton = label("☰", 22, Color.WHITE, true);
         drawerButton.setGravity(Gravity.CENTER);
         toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(42), dp(46)));
