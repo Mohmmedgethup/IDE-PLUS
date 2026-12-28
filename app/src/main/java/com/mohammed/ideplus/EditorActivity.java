@@ -160,7 +160,11 @@ public class EditorActivity extends Activity {
         page.addView(tabScroll, tabsParams);
 
         codeEditor = new AutoCompleteTextView(this);
-        codeEditor.setGravity(Gravity.TOP | Gravity.START);
+        // Source code must always use left-to-right direction, regardless of device language.
+        codeEditor.setTextDirection(View.TEXT_DIRECTION_LTR);
+        codeEditor.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        codeEditor.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
+        codeEditor.setGravity(Gravity.TOP | Gravity.LEFT);
         codeEditor.setTextSize(14);
         codeEditor.setTypeface(android.graphics.Typeface.MONOSPACE);
         codeEditor.setTextColor(COLOR_DEFAULT);
@@ -175,6 +179,7 @@ public class EditorActivity extends Activity {
         codeEditor.setAdapter(new ArrayAdapter<String>(this,
             android.R.layout.simple_dropdown_item_1line, completionWords()));
         codeEditor.setHorizontallyScrolling(false);
+        codeEditor.setHorizontalScrollBarEnabled(true);
         codeEditor.setDropDownHeight(dp(180));
         codeEditor.setOnItemClickListener((parent, view, position, id) -> {
             // Keep the inserted completion in the editor buffer.
@@ -798,8 +803,17 @@ public class EditorActivity extends Activity {
     }
 
     private void toggleWordWrap() {
+        // Re-assert LTR every time the scrolling mode changes. START follows the
+        // device locale and can incorrectly resolve to RIGHT on Arabic devices.
+        codeEditor.setTextDirection(View.TEXT_DIRECTION_LTR);
+        codeEditor.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        codeEditor.setGravity(Gravity.TOP | Gravity.LEFT);
         wordWrap = !wordWrap;
         codeEditor.setHorizontallyScrolling(!wordWrap);
+        codeEditor.setHorizontalScrollBarEnabled(!wordWrap);
+        codeEditor.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        codeEditor.requestLayout();
+        codeEditor.invalidate();
         wrapButton.setText(wordWrap ? "WRAP" : "H-SCROLL");
     }
 
