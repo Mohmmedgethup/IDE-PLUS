@@ -165,13 +165,8 @@ public class ProjectActivity extends Activity {
 
         String rootGradle;
         String appPlugins;
-        if (language.equals("Kotlin")) {
-            rootGradle = "plugins { id 'com.android.application' version '7.4.2' apply false; id 'org.jetbrains.kotlin.android' version '1.8.22' apply false }\n";
-            appPlugins = "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\n";
-        } else {
-            rootGradle = "plugins { id 'com.android.application' version '7.4.2' apply false }\n";
-            appPlugins = "plugins { id 'com.android.application' }\n";
-        }
+        rootGradle = "plugins { id 'com.android.application' version '7.4.2' apply false; id 'org.jetbrains.kotlin.android' version '1.8.22' apply false }\n";
+        appPlugins = "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\n";
         write(root, "build.gradle", rootGradle);
         write(root, "gradle.properties", "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n");
         String appGradle = appPlugins + "\nandroid {\n    namespace '" + packageName + "'\n    compileSdk 33\n" +
@@ -180,15 +175,19 @@ public class ProjectActivity extends Activity {
             (language.equals("Kotlin") ? "    kotlinOptions { jvmTarget = '1.8' }\n" : "") + "}\n";
         write(root, "app/build.gradle", appGradle);
         write(root, "app/src/main/AndroidManifest.xml",
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" android:label=\"" + root.getName() + "\"><activity android:name=\"." + (language.equals("Kotlin") ? "MainActivity" : "MainActivity") + "\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" android:label=\"" + root.getName() + "\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>\n");
+        write(root, "app/src/main/res/layout/activity_main.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:gravity=\"center\" android:orientation=\"vertical\" android:padding=\"24dp\"><TextView android:id=\"@+id/messageText\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Hello from " + root.getName() + "\" android:textSize=\"22sp\" /></LinearLayout>\n");
 
         if (language.equals("Kotlin")) {
-            String source = "package " + packageName + "\n\nimport android.app.Activity\nimport android.os.Bundle\nimport android.widget.TextView\n\nclass MainActivity : Activity() {\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        val message = TextView(this).apply { text = \"Hello from " + root.getName() + "\"; textSize = 22f; setPadding(32, 48, 32, 32) }\n        setContentView(message)\n    }\n}\n";
+            String source = "package " + packageName + "\n\nimport android.app.Activity\nimport android.os.Bundle\n\nclass MainActivity : Activity() {\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        setContentView(R.layout.activity_main)\n    }\n}\n";
             write(root, "app/src/main/kotlin/" + packagePath + "/MainActivity.kt", source);
         } else {
-            String source = "package " + packageName + ";\n\nimport android.app.Activity;\nimport android.os.Bundle;\nimport android.widget.TextView;\n\npublic class MainActivity extends Activity {\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        TextView message = new TextView(this);\n        message.setText(\"Hello from " + root.getName() + "\");\n        message.setTextSize(22);\n        message.setPadding(32, 48, 32, 32);\n        setContentView(message);\n    }\n}\n";
+            String source = "package " + packageName + ";\n\nimport android.app.Activity;\nimport android.os.Bundle;\n\npublic class MainActivity extends Activity {\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        setContentView(R.layout.activity_main);\n    }\n}\n";
             write(root, "app/src/main/java/" + packagePath + "/MainActivity.java", source);
         }
+        String kotlinSample = "package " + packageName + "\n\n/** Kotlin example for this hybrid workspace. */\nclass KotlinExample {\n    fun greeting(name: String): String = \"Hello, $name\"\n}\n";
+        write(root, "app/src/main/kotlin/" + packagePath + "/KotlinExample.kt", kotlinSample);
         write(root, "README.md", "# " + root.getName() + "\n\nAndroid application project created with IDE PLUS.\n\nLanguage: " + language + "\nPackage: " + packageName + "\n\nOpen this folder in a compatible Android Gradle environment.\n");
         write(root, ".ideplus-project", "name=" + root.getName() + "\nlanguage=" + language + "\npackage=" + packageName + "\n");
     }
