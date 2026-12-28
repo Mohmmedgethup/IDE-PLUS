@@ -539,16 +539,21 @@ public class EditorActivity extends Activity {
         File base=directory;
         String ext;
         boolean kotlin=type.equals("kotlin");
-        if(type.equals("xml")) { base=findProjectFolder("res/layout"); ext=".xml"; }
-        else if(type.equals("txt")) ext=".txt";
-        else if(type.equals("json")) ext=".json";
-        else if(kotlin) { base=findProjectFolder("src/main/java"); ext=".kt"; }
-        else { base=findProjectFolder("src/main/java"); ext=".java"; }
+        String pkg=readPackageFromProject();
+        if(type.equals("xml")) base=findProjectFolder("res/layout");
+        else if(type.equals("txt") || type.equals("json")) { /* keep selected directory */ }
+        else {
+            File sourceRoot = kotlin ? findProjectFolder("src/main/kotlin") : null;
+            if(sourceRoot==null) sourceRoot=findProjectFolder("src/main/java");
+            if(sourceRoot==null) sourceRoot=directory;
+            base=new File(sourceRoot,pkg.replace(".",File.separator));
+        }
         if(base==null) base=directory;
-        if(!base.exists()) base.mkdirs();
+        if(!base.exists() && !base.mkdirs()) {
+            Toast.makeText(this,"Cannot create destination folder.",Toast.LENGTH_LONG).show(); return;
+        }
         File dest=new File(base,name+(type.equals("xml")?".xml":type.equals("txt")?".txt":type.equals("json")?".json":kotlin?".kt":".java"));
         if(dest.exists()) { Toast.makeText(this,"Component already exists.",Toast.LENGTH_SHORT).show(); return; }
-        String pkg=readPackageFromProject();
         String modifier="package-private".equals(access)?"":access+" ";
         String source="";
         if(type.equals("xml")) source="<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n</LinearLayout>\n";
