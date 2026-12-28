@@ -519,7 +519,7 @@ public class EditorActivity extends Activity {
         LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(8),dp(18),dp(4));
         EditText name=new EditText(this); name.setSingleLine(true); name.setHint(type.equals("xml")?"layout_name":"ComponentName"); form.addView(name);
         android.widget.Spinner access=new android.widget.Spinner(this);
-        String[] accessValues={"public","protected","private","package-private"};
+        String[] accessValues={"public","package-private"};
         access.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,accessValues));
         if(type.equals("xml")||type.equals("txt")||type.equals("json")||type.equals("kotlin")) access.setVisibility(View.GONE);
         form.addView(access);
