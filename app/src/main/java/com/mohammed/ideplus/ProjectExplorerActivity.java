@@ -1,6 +1,7 @@
 package com.mohammed.ideplus;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -8,6 +9,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -101,6 +104,70 @@ public class ProjectExplorerActivity extends Activity {
         }
     }
 
+    private void promptCreateFile(String type) {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setHint(type.equals("XML") ? "layout_name" : "ClassName");
+        nameInput.setTextColor(white);
+        nameInput.setHintTextColor(muted);
+        nameInput.setPadding(dp(14), dp(8), dp(14), dp(8));
+        String extension = type.equals("Java") ? ".java" : type.equals("Kotlin") ? ".kt" : ".xml";
+        new AlertDialog.Builder(this)
+            .setTitle("Create " + type + " file")
+            .setMessage("File will be created in: " + relativePath())
+            .setView(nameInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (dialog, which) -> createFile(type, nameInput.getText().toString().trim(), extension))
+            .show();
+    }
+
+    private void createFile(String type, String name, String extension) {
+        if (name.isEmpty() || !name.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+            Toast.makeText(this, "Use a valid file name without extension.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        File target = new File(currentDirectory, name + extension);
+        if (target.exists()) {
+            Toast.makeText(this, "This file already exists.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String source;
+        if (type.equals("XML")) {
+            source = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<LinearLayout xmlns:android=\\"http://schemas.android.com/apk/res/android\\" android:layout_width=\\"match_parent\\" android:layout_height=\\"match_parent\\" android:orientation=\\"vertical\\">\\n    <TextView android:layout_width=\\"wrap_content\\" android:layout_height=\\"wrap_content\\" android:text=\\"Hello XML\\" />\\n</LinearLayout>\\n";
+        } else {
+            String pkg = readPackageName();
+            if (type.equals("Java")) {
+                source = "package " + pkg + ";\\n\\npublic class " + name + " {\\n    // TODO: Implement your class\\n}\\n";
+            } else {
+                source = "package " + pkg + "\\n\\nclass " + name + " {\\n    // TODO: Implement your class\\n}\\n";
+            }
+        }
+        try {
+            java.io.FileOutputStream out = new java.io.FileOutputStream(target);
+            try { out.write(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+            finally { out.close(); }
+            Toast.makeText(this, type + " file created.", Toast.LENGTH_SHORT).show();
+            showDirectory();
+            openFile(target);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not create file: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String readPackageName() {
+        File marker = new File(currentProject, ".ideplus-project");
+        try {
+            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(marker));
+            try {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.startsWith("package=")) return line.substring(8).trim();
+                }
+            } finally { reader.close(); }
+        } catch (Exception ignored) { }
+        return "com.example.app";
+    }
+
     private void openFile(File file) {
         try {
             String root = currentProject.getCanonicalPath() + File.separator;
@@ -139,6 +206,24 @@ public class ProjectExplorerActivity extends Activity {
         LinearLayout.LayoutParams pp = params(-1, -2);
         pp.topMargin = dp(5);
         page.addView(pathLabel, pp);
+        if (currentProject != null) {
+            LinearLayout createRow = new LinearLayout(this);
+            createRow.setOrientation(LinearLayout.HORIZONTAL);
+            String[] types = {"Java", "Kotlin", "XML"};
+            for (String type : types) {
+                Button button = new Button(this);
+                button.setText("+ " + type);
+                button.setAllCaps(false);
+                button.setTextSize(12);
+                button.setTextColor(white);
+                button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(blue));
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(44), 1);
+                bp.setMargins(dp(2), dp(12), dp(2), dp(4));
+                createRow.addView(button, bp);
+                button.setOnClickListener(v -> promptCreateFile(type));
+            }
+            page.addView(createRow);
+        }
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = params(-1, -2);
