@@ -8,6 +8,7 @@ import android.text.Spannable;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.HorizontalScrollView;
@@ -249,18 +250,17 @@ public class EditorActivity extends Activity {
             parent.addView(row);
             row.setOnClickListener(v -> {
                 if (child.isDirectory()) {
-                    boolean showing = row.getTag() != null;
-                    row.setTag(showing ? null : Boolean.TRUE);
-                    if (!showing) {
+                    Object tag = row.getTag();
+                    if (tag instanceof LinearLayout) {
+                        parent.removeView((LinearLayout) tag);
+                        row.setTag(null);
+                    } else {
                         int index = parent.indexOfChild(row);
                         LinearLayout nested = new LinearLayout(this);
                         nested.setOrientation(LinearLayout.VERTICAL);
                         parent.addView(nested, index + 1);
                         row.setTag(nested);
                         addTreeEntries(child, nested, depth + 1);
-                    } else if (row.getTag() instanceof LinearLayout) {
-                        parent.removeView((LinearLayout) row.getTag());
-                        row.setTag(null);
                     }
                 } else {
                     hideDrawer();
@@ -419,8 +419,10 @@ public class EditorActivity extends Activity {
                     deleteRecursively(target);
                     for(int i=openFiles.size()-1;i>=0;i--) if(openFiles.get(i).equals(target) ||
                         openFiles.get(i).getPath().startsWith(target.getPath()+File.separator)) openFiles.remove(i);
-                    buffers.keySet().removeIf(k -> k.equals(target.getAbsolutePath()) ||
-                        k.startsWith(target.getAbsolutePath()+File.separator));
+                    ArrayList<String> removeKeys = new ArrayList<>();
+                    for (String key : buffers.keySet()) if (key.equals(target.getAbsolutePath()) ||
+                        key.startsWith(target.getAbsolutePath()+File.separator)) removeKeys.add(key);
+                    for (String key : removeKeys) buffers.remove(key);
                     if(activeIndex>=openFiles.size()) activeIndex=openFiles.size()-1;
                     renderTabs(); if(activeFile()!=null) loadActiveFile(); else { codeEditor.setText(""); filenameLabel.setText("No file"); }
                     showDrawer();
@@ -569,9 +571,11 @@ public class EditorActivity extends Activity {
             TextView tab = label(openFiles.get(i).getName() + (selected ? "  ●" : ""),
                 12, selected ? Color.WHITE : Color.rgb(148, 163, 184), selected);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(13), 0, dp(13), 0);
+            tab.setSingleLine(true);
+            tab.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tab.setPadding(dp(6), 0, dp(6), 0);
             tab.setBackgroundColor(selected ? Color.rgb(37, 58, 91) : Color.rgb(18, 28, 45));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(38));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(116), dp(42));
             p.setMargins(dp(2), dp(3), dp(2), dp(3));
             tabBar.addView(tab, p);
             tab.setOnClickListener(v -> switchTo(index));
