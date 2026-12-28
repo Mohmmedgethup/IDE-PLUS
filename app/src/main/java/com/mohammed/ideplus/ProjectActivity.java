@@ -26,6 +26,8 @@ public class ProjectActivity extends Activity {
     private EditText projectNameInput;
     private EditText packageInput;
     private Spinner languageSpinner;
+    private Spinner minSdkSpinner;
+    private Spinner maxSdkSpinner;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -86,6 +88,35 @@ public class ProjectActivity extends Activity {
         languageSpinner.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
         page.addView(languageSpinner, params(-1, dp(52)));
 
+        addFieldLabel(page, "MINIMUM ANDROID SDK", muted);
+        minSdkSpinner = new Spinner(this);
+        String[] minSdkValues = {"API 21 - Android 5.0", "API 23 - Android 6.0",
+            "API 24 - Android 7.0", "API 26 - Android 8.0", "API 28 - Android 9.0",
+            "API 29 - Android 10", "API 30 - Android 11", "API 31 - Android 12",
+            "API 33 - Android 13"};
+        ArrayAdapter<String> minAdapter = new ArrayAdapter<String>(this,
+            android.R.layout.simple_spinner_item, minSdkValues);
+        minAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        minSdkSpinner.setAdapter(minAdapter);
+        minSdkSpinner.setSelection(0);
+        minSdkSpinner.setPadding(dp(12), dp(4), dp(12), dp(4));
+        minSdkSpinner.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
+        page.addView(minSdkSpinner, params(-1, dp(52)));
+
+        addFieldLabel(page, "MAXIMUM ANDROID SDK", muted);
+        maxSdkSpinner = new Spinner(this);
+        String[] maxSdkValues = {"No maximum", "API 28 - Android 9.0",
+            "API 29 - Android 10", "API 30 - Android 11", "API 31 - Android 12",
+            "API 33 - Android 13"};
+        ArrayAdapter<String> maxAdapter = new ArrayAdapter<String>(this,
+            android.R.layout.simple_spinner_item, maxSdkValues);
+        maxAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        maxSdkSpinner.setAdapter(maxAdapter);
+        maxSdkSpinner.setSelection(0);
+        maxSdkSpinner.setPadding(dp(12), dp(4), dp(12), dp(4));
+        maxSdkSpinner.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
+        page.addView(maxSdkSpinner, params(-1, dp(52)));
+
         TextView info = label("The project will be created in IDE PLUS/Projects inside this app's storage. You can access it from the project manager.", 13, muted, false);
         LinearLayout.LayoutParams infoParams = params(-1, -2);
         infoParams.topMargin = dp(18);
@@ -108,6 +139,13 @@ public class ProjectActivity extends Activity {
         String name = projectNameInput.getText().toString().trim();
         String packageName = packageInput.getText().toString().trim();
         String language = String.valueOf(languageSpinner.getSelectedItem());
+        int minSdk = new int[]{21,23,24,26,28,29,30,31,33}[minSdkSpinner.getSelectedItemPosition()];
+        int maxSdk = new int[]{0,28,29,30,31,33}[maxSdkSpinner.getSelectedItemPosition()];
+
+        if (maxSdk != 0 && minSdk > maxSdk) {
+            Toast.makeText(this, "Maximum SDK must be equal to or higher than Minimum SDK.", Toast.LENGTH_LONG).show();
+            return;
+        }
 
         if (!Pattern.matches("[A-Za-z][A-Za-z0-9_-]{1,39}", name)) {
             projectNameInput.setError("Use 2-40 letters, numbers, _ or -; start with a letter.");
@@ -127,7 +165,7 @@ public class ProjectActivity extends Activity {
         }
 
         try {
-            createStructure(project, packageName, language);
+            createStructure(project, packageName, language, minSdk, maxSdk);
             Toast.makeText(this, "Project created successfully", Toast.LENGTH_SHORT).show();
             Intent openProject = new Intent(this, ProjectExplorerActivity.class);
             openProject.putExtra(ProjectExplorerActivity.EXTRA_PROJECT_PATH, project.getCanonicalPath());
@@ -139,7 +177,7 @@ public class ProjectActivity extends Activity {
         }
     }
 
-    private void createStructure(File root, String packageName, String language) throws IOException {
+    private void createStructure(File root, String packageName, String language, int minSdk, int maxSdk) throws IOException {
         String packagePath = packageName.replace('.', '/');
         File javaDir = new File(root, "app/src/main/" + (language.equals("Kotlin") ? "kotlin/" : "java/") + packagePath);
         File resDir = new File(root, "app/src/main/res/layout");
