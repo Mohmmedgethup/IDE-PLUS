@@ -172,7 +172,7 @@ public class ProjectActivity extends Activity {
         String appGradle = appPlugins + "\nandroid {\n    namespace '" + packageName + "'\n    compileSdk 33\n" +
             "    defaultConfig { applicationId '" + packageName + "'; minSdk 21; targetSdk 28; versionCode 1; versionName '1.0' }\n" +
             "    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }\n" +
-            (language.equals("Kotlin") ? "    kotlinOptions { jvmTarget = '1.8' }\n" : "") + "}\n";
+            "    kotlinOptions { jvmTarget = '1.8' }\n}\n";
         write(root, "app/build.gradle", appGradle);
         write(root, "app/src/main/AndroidManifest.xml",
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" android:label=\"" + root.getName() + "\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>\n");
