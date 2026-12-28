@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="internal_builds" path="IDE_PLUS/Builds/" />
+    <external-files-path name="external_builds" path="IDE_PLUS/Builds/" />
+    <external-files-path name="external_app_files" path="../Builds/" />
+</paths>
