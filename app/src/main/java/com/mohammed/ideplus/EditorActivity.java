@@ -184,6 +184,12 @@ public class EditorActivity extends Activity {
             if (keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
                 event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                 codeEditor.dismissDropDown();
+                android.text.Editable editable = codeEditor.getText();
+                int cursor = Math.max(0, codeEditor.getSelectionStart());
+                editable.insert(cursor, "\n");
+                codeEditor.setSelection(cursor + 1);
+                saveCurrentBuffer();
+                return true;
             }
             return false;
         });
@@ -512,9 +518,37 @@ public class EditorActivity extends Activity {
     }
 
     private void showNewComponentDialog(File directory) {
-        final String[] types={"class","interface","enum","generic class","activity","xml","kotlin","txt","json"};
+        final String[] types={"folder","class","interface","enum","generic class","activity","xml","kotlin","txt","json"};
         new android.app.AlertDialog.Builder(this).setTitle("New component")
-            .setItems(types,(d,which)->promptComponent(directory,types[which])).setNegativeButton("Cancel",null).show();
+            .setItems(types,(d,which)->{
+                if ("folder".equals(types[which])) promptFolderName(directory);
+                else promptComponent(directory,types[which]);
+            }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void promptFolderName(File directory) {
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("Folder name");
+        new android.app.AlertDialog.Builder(this).setTitle("New folder").setView(name)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (dialog, which) -> {
+                String value = name.getText().toString().trim();
+                if (value.isEmpty() || value.contains("/") || value.contains("\\") ||
+                    value.equals(".") || value.equals("..")) {
+                    Toast.makeText(this, "Enter a valid folder name.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                File folder = new File(directory, value);
+                if (folder.exists()) {
+                    Toast.makeText(this, "A file or folder with this name already exists.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (folder.mkdirs()) {
+                    Toast.makeText(this, "Folder created.", Toast.LENGTH_SHORT).show();
+                    showDrawer();
+                } else Toast.makeText(this, "Could not create folder.", Toast.LENGTH_LONG).show();
+            }).show();
     }
 
     private void promptComponent(File directory,String type) {
