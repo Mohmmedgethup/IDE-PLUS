@@ -133,13 +133,13 @@ public class ProjectExplorerActivity extends Activity {
         }
         String source;
         if (type.equals("XML")) {
-            source = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<LinearLayout xmlns:android=\\"http://schemas.android.com/apk/res/android\\" android:layout_width=\\"match_parent\\" android:layout_height=\\"match_parent\\" android:orientation=\\"vertical\\">\\n    <TextView android:layout_width=\\"wrap_content\\" android:layout_height=\\"wrap_content\\" android:text=\\"Hello XML\\" />\\n</LinearLayout>\\n";
+            source = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n    <TextView android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Hello XML\" />\n</LinearLayout>\n";
         } else {
             String pkg = readPackageName();
             if (type.equals("Java")) {
-                source = "package " + pkg + ";\\n\\npublic class " + name + " {\\n    // TODO: Implement your class\\n}\\n";
+                source = "package " + pkg + ";\n\npublic class " + name + " {\n    // TODO: Implement your class\n}\n";
             } else {
-                source = "package " + pkg + "\\n\\nclass " + name + " {\\n    // TODO: Implement your class\\n}\\n";
+                source = "package " + pkg + "\n\nclass " + name + " {\n    // TODO: Implement your class\n}\n";
             }
         }
         try {
