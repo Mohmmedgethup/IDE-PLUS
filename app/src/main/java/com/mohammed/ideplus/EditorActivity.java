@@ -124,15 +124,15 @@ public class EditorActivity extends Activity {
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = label("‹", 27, Color.rgb(59, 130, 246), true);
-        back.setGravity(Gravity.CENTER);
-        toolbar.addView(back, new LinearLayout.LayoutParams(dp(36), dp(46)));
-        back.setOnClickListener(v -> finish());
-
         TextView drawerButton = label("☰", 22, Color.WHITE, true);
         drawerButton.setGravity(Gravity.CENTER);
         toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(42), dp(46)));
         drawerButton.setOnClickListener(v -> showDrawer());
+
+        TextView back = label("‹", 27, Color.rgb(59, 130, 246), true);
+        back.setGravity(Gravity.CENTER);
+        toolbar.addView(back, new LinearLayout.LayoutParams(dp(36), dp(46)));
+        back.setOnClickListener(v -> finish());
 
         filenameLabel = label("", 14, Color.WHITE, true);
         toolbar.addView(filenameLabel, new LinearLayout.LayoutParams(0, -2, 1));
