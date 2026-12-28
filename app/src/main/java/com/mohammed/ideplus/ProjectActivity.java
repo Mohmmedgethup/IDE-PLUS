@@ -213,10 +213,10 @@ public class ProjectActivity extends Activity {
             "    kotlinOptions { jvmTarget = '1.8' }\n}\n";
         write(root, "app/build.gradle", appGradle);
         write(root, "app/src/main/AndroidManifest.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<manifest xmlns:android=\\"http://schemas.android.com/apk/res/android\\">" +
-            (maxSdk == 0 ? "" : "<uses-sdk android:maxSdkVersion=\\"" + maxSdk + "\\"/>") +
-            "<application android:theme=\\"@android:style/Theme.Material.Light.NoActionBar\\" android:label=\\"" + root.getName() +
-            "\\"><activity android:name=\\".MainActivity\\" android:exported=\\"true\\"><intent-filter><action android:name=\\"android.intent.action.MAIN\\"/><category android:name=\\"android.intent.category.LAUNCHER\\"/></intent-filter></activity></application></manifest>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">" +
+            (maxSdk == 0 ? "" : "<uses-sdk android:maxSdkVersion=\"" + maxSdk + "\"/>") +
+            "<application android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" android:label=\"" + root.getName() +
+            "\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>\n");
         write(root, "app/src/main/res/layout/activity_main.xml",
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:gravity=\"center\" android:orientation=\"vertical\" android:padding=\"24dp\"><TextView android:id=\"@+id/messageText\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Hello from " + root.getName() + "\" android:textSize=\"22sp\" /></LinearLayout>\n");
 
