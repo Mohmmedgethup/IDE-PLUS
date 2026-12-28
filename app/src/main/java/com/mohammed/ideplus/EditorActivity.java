@@ -25,6 +25,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class EditorActivity extends Activity {
     public static final String EXTRA_FILE_PATH = "com.mohammed.ideplus.FILE_PATH";
@@ -438,22 +440,48 @@ public class EditorActivity extends Activity {
     }
 
     private void exportFile(File target) {
-        if (target.isDirectory()) { Toast.makeText(this,"Folder export is not available yet; export individual files.",Toast.LENGTH_LONG).show(); return; }
-        importTarget=target;
-        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_TITLE,target.getName());
-        startActivityForResult(intent,7102);
+        try {
+            importTarget = target.isDirectory() ? zipForTransfer(target) : target;
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_TITLE,importTarget.getName());
+            startActivityForResult(intent,7102);
+        } catch(Exception e) {
+            Toast.makeText(this,"Export preparation failed: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void shareFile(File target) {
-        if(target.isDirectory()) { Toast.makeText(this,"Select a file inside the folder to share.",Toast.LENGTH_LONG).show(); return; }
         try {
-            android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",target);
+            File shared = target.isDirectory() ? zipForTransfer(target) : target;
+            android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",shared);
             Intent send=new Intent(Intent.ACTION_SEND); send.setType("*/*");
             send.putExtra(Intent.EXTRA_STREAM,uri); send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send,"Share file"));
+            startActivity(Intent.createChooser(send,"Share file or folder"));
         } catch(Exception e) { Toast.makeText(this,"Share failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+    }
+
+    private File zipForTransfer(File directory) throws IOException {
+        File zip = new File(getCacheDir(), directory.getName() + "_" + System.currentTimeMillis() + ".zip");
+        ZipOutputStream out = new ZipOutputStream(new FileOutputStream(zip));
+        try { addToZip(directory, directory.getName(), out); }
+        finally { out.close(); }
+        return zip;
+    }
+
+    private void addToZip(File file, String entryName, ZipOutputStream out) throws IOException {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children == null || children.length == 0) {
+                out.putNextEntry(new ZipEntry(entryName + "/")); out.closeEntry();
+            } else for (File child : children) addToZip(child, entryName + "/" + child.getName(), out);
+        } else {
+            out.putNextEntry(new ZipEntry(entryName));
+            FileInputStream in = new FileInputStream(file);
+            try { byte[] buffer = new byte[8192]; int count; while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count); }
+            finally { in.close(); }
+            out.closeEntry();
+        }
     }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
