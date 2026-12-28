@@ -103,7 +103,15 @@ public class EditorActivity extends Activity {
         return activeIndex >= 0 && activeIndex < openFiles.size() ? openFiles.get(activeIndex) : null;
     }
 
+    private android.widget.FrameLayout rootFrame;
+    private LinearLayout drawerContent;
+    private View drawerScrim;
+    private File pendingTransfer;
+    private boolean pendingMove;
+    private File importTarget;
+
     private void createScreen() {
+        rootFrame = new android.widget.FrameLayout(this);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(8), dp(8), dp(8), dp(8));
@@ -112,15 +120,17 @@ public class EditorActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = label("‹", 27, Color.rgb(59, 130, 246), true);
-        toolbar.addView(back, new LinearLayout.LayoutParams(dp(34), dp(46)));
+        back.setGravity(Gravity.CENTER);
+        toolbar.addView(back, new LinearLayout.LayoutParams(dp(36), dp(46)));
         back.setOnClickListener(v -> finish());
+
+        TextView drawerButton = label("☰", 22, Color.WHITE, true);
+        drawerButton.setGravity(Gravity.CENTER);
+        toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(42), dp(46)));
+        drawerButton.setOnClickListener(v -> showDrawer());
 
         filenameLabel = label("", 14, Color.WHITE, true);
         toolbar.addView(filenameLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView open = label("OPEN", 11, Color.WHITE, true);
-        open.setPadding(dp(7), dp(8), dp(7), dp(8));
-        toolbar.addView(open);
-        open.setOnClickListener(v -> showOpenFilesDialog());
         TextView save = label("SAVE", 12, Color.WHITE, true);
         save.setGravity(Gravity.CENTER);
         save.setPadding(dp(12), dp(9), dp(12), dp(9));
@@ -140,7 +150,7 @@ public class EditorActivity extends Activity {
         tabBar = new LinearLayout(this);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
         tabScroll.addView(tabBar);
-        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, dp(44));
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, dp(48));
         tabsParams.topMargin = dp(5);
         page.addView(tabScroll, tabsParams);
 
@@ -156,12 +166,386 @@ public class EditorActivity extends Activity {
         codeEditor.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
             android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        codeEditor.setThreshold(1);
+        codeEditor.setThreshold(2);
         codeEditor.setAdapter(new ArrayAdapter<String>(this,
             android.R.layout.simple_dropdown_item_1line, completionWords()));
         codeEditor.setHorizontallyScrolling(false);
+        codeEditor.setDropDownHeight(dp(180));
+        codeEditor.setOnItemClickListener((parent, view, position, id) -> {
+            // Keep the inserted completion in the editor buffer.
+            saveCurrentBuffer();
+        });
+        codeEditor.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
+                event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                codeEditor.dismissDropDown();
+            }
+            return false;
+        });
         page.addView(codeEditor, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(page);
+        rootFrame.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        drawerScrim = new View(this);
+        drawerScrim.setBackgroundColor(0x99000000);
+        drawerScrim.setVisibility(View.GONE);
+        rootFrame.addView(drawerScrim, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        drawerScrim.setOnClickListener(v -> hideDrawer());
+
+        android.widget.ScrollView drawerScroll = new android.widget.ScrollView(this);
+        drawerScroll.setFillViewport(true);
+        drawerContent = new LinearLayout(this);
+        drawerContent.setOrientation(LinearLayout.VERTICAL);
+        drawerContent.setPadding(dp(14), dp(18), dp(10), dp(20));
+        drawerContent.setBackgroundColor(Color.rgb(17, 27, 45));
+        drawerScroll.addView(drawerContent);
+        android.widget.FrameLayout.LayoutParams drawerParams =
+            new android.widget.FrameLayout.LayoutParams(dp(300), -1, Gravity.LEFT);
+        drawerScroll.setVisibility(View.GONE);
+        rootFrame.addView(drawerScroll, drawerParams);
+        drawerScroll.setTag("IDEPLUS_DRAWER");
+        drawerContent.setTag(drawerScroll);
+        setContentView(rootFrame);
+    }
+
+    private void showDrawer() {
+        android.view.View drawer = (android.view.View) drawerContent.getTag();
+        drawerContent.removeAllViews();
+        TextView heading = label("PROJECT FILES", 16, Color.WHITE, true);
+        heading.setPadding(dp(8), dp(4), dp(8), dp(14));
+        drawerContent.addView(heading);
+        TextView root = label("⌂  " + projectRoot.getName(), 14, Color.rgb(96,165,250), true);
+        root.setPadding(dp(8), dp(10), dp(8), dp(10));
+        drawerContent.addView(root);
+        root.setOnClickListener(v -> { hideDrawer(); });
+        addTreeEntries(projectRoot, drawerContent, 0);
+        drawer.setVisibility(View.VISIBLE);
+        drawerScrim.setVisibility(View.VISIBLE);
+        drawer.bringToFront();
+    }
+
+    private void hideDrawer() {
+        android.view.View drawer = (android.view.View) drawerContent.getTag();
+        drawer.setVisibility(View.GONE);
+        drawerScrim.setVisibility(View.GONE);
+    }
+
+    private void addTreeEntries(File directory, LinearLayout parent, int depth) {
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        java.util.Arrays.sort(children, (a,b) -> {
+            if (a.isDirectory() != b.isDirectory()) return a.isDirectory() ? -1 : 1;
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+        for (File child : children) {
+            if (child.getName().equals(".ideplus-project") || child.getName().equals(".git")) continue;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(5 + depth * 12), dp(8), dp(5), dp(8));
+            row.setBackgroundColor(Color.TRANSPARENT);
+            String icon = child.isDirectory() ? "📁" : fileIcon(child);
+            TextView name = label(icon + "  " + child.getName(), 13,
+                child.isDirectory() ? Color.rgb(191,219,254) : Color.rgb(226,232,240), false);
+            row.addView(name, new LinearLayout.LayoutParams(-1, -2));
+            parent.addView(row);
+            row.setOnClickListener(v -> {
+                if (child.isDirectory()) {
+                    boolean showing = row.getTag() != null;
+                    row.setTag(showing ? null : Boolean.TRUE);
+                    if (!showing) {
+                        int index = parent.indexOfChild(row);
+                        LinearLayout nested = new LinearLayout(this);
+                        nested.setOrientation(LinearLayout.VERTICAL);
+                        parent.addView(nested, index + 1);
+                        row.setTag(nested);
+                        addTreeEntries(child, nested, depth + 1);
+                    } else if (row.getTag() instanceof LinearLayout) {
+                        parent.removeView((LinearLayout) row.getTag());
+                        row.setTag(null);
+                    }
+                } else {
+                    hideDrawer();
+                    openInTab(child);
+                }
+            });
+            row.setOnLongClickListener(v -> {
+                if (pendingTransfer != null) {
+                    startFileDrag(row);
+                } else showFileActions(child);
+                return true;
+            });
+            row.setOnDragListener((v,event) -> {
+                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DRAG_STARTED)
+                    return true;
+                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DRAG_ENTERED) {
+                    row.setBackgroundColor(Color.rgb(37, 99, 235)); return true;
+                }
+                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DRAG_EXITED) {
+                    row.setBackgroundColor(Color.TRANSPARENT); return true;
+                }
+                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DROP) {
+                    row.setBackgroundColor(Color.TRANSPARENT);
+                    completeTransfer(child);
+                    return true;
+                }
+                return true;
+            });
+        }
+    }
+
+    private String fileIcon(File file) {
+        String ext = extension(file);
+        if ("java".equals(ext)) return "☕";
+        if ("kt".equals(ext) || "kts".equals(ext)) return "🟣";
+        if ("xml".equals(ext)) return "◇";
+        if ("json".equals(ext)) return "{}";
+        if ("txt".equals(ext) || "md".equals(ext)) return "▤";
+        if ("gradle".equals(ext)) return "🐘";
+        return "📄";
+    }
+
+    private void showFileActions(File target) {
+        String[] options = {"New", "Rename", "Duplicate", "Copy (drag)", "Move (drag)",
+            "Import", "Export", "Share", "Delete", "Copy path"};
+        new android.app.AlertDialog.Builder(this).setTitle(target.getName())
+            .setItems(options, (dialog, which) -> {
+                switch (which) {
+                    case 0: showNewComponentDialog(target.isDirectory() ? target : target.getParentFile()); break;
+                    case 1: renameFile(target); break;
+                    case 2: duplicateFile(target); break;
+                    case 3: pendingTransfer = target; pendingMove = false; showDrawer();
+                        Toast.makeText(this, "Long-press this item, then drag it onto a folder.", Toast.LENGTH_LONG).show(); break;
+                    case 4: pendingTransfer = target; pendingMove = true; showDrawer();
+                        Toast.makeText(this, "Long-press this item, then drag it onto a folder.", Toast.LENGTH_LONG).show(); break;
+                    case 5: chooseImportTarget(target.isDirectory() ? target : target.getParentFile()); break;
+                    case 6: exportFile(target); break;
+                    case 7: shareFile(target); break;
+                    case 8: deleteFile(target); break;
+                    case 9: android.content.ClipboardManager cm = (android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("File path", target.getAbsolutePath()));
+                        Toast.makeText(this, "Path copied", Toast.LENGTH_SHORT).show(); break;
+                }
+            }).show();
+    }
+
+    private void startFileDrag(View row) {
+        if (pendingTransfer == null) return;
+        android.content.ClipData data = android.content.ClipData.newPlainText("IDE PLUS file", pendingTransfer.getAbsolutePath());
+        android.view.View.DragShadowBuilder shadow = new android.view.View.DragShadowBuilder(row);
+        if (android.os.Build.VERSION.SDK_INT >= 24)
+            row.startDragAndDrop(data, shadow, null, 0);
+        else row.startDrag(data, shadow, null, 0);
+    }
+
+    private void completeTransfer(File destination) {
+        if (pendingTransfer == null) return;
+        try {
+            File source = pendingTransfer.getCanonicalFile();
+            File dest = new File(destination, source.getName()).getCanonicalFile();
+            ensureInsideProject(dest);
+            if (dest.equals(source) || dest.getPath().startsWith(source.getPath() + File.separator))
+                throw new IOException("Cannot place a folder inside itself.");
+            if (dest.exists()) throw new IOException("A file with this name already exists.");
+            if (pendingMove) {
+                if (!source.renameTo(dest)) {
+                    copyRecursively(source, dest);
+                    deleteRecursively(source);
+                }
+            } else copyRecursively(source, dest);
+            pendingTransfer = null;
+            Toast.makeText(this, pendingMove ? "Moved" : "Copied", Toast.LENGTH_SHORT).show();
+            showDrawer();
+        } catch (Exception e) {
+            Toast.makeText(this, "Transfer failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void ensureInsideProject(File file) throws IOException {
+        String prefix = projectRoot.getCanonicalPath() + File.separator;
+        if (!file.getCanonicalPath().startsWith(prefix)) throw new IOException("Outside project.");
+    }
+
+    private void copyRecursively(File source, File destination) throws IOException {
+        if (source.isDirectory()) {
+            if (!destination.mkdirs() && !destination.isDirectory()) throw new IOException("Cannot create folder.");
+            File[] children = source.listFiles();
+            if (children != null) for (File child : children)
+                copyRecursively(child, new File(destination, child.getName()));
+        } else {
+            java.io.InputStream in = new java.io.FileInputStream(source);
+            java.io.OutputStream out = new java.io.FileOutputStream(destination);
+            try { byte[] buffer = new byte[8192]; int n; while ((n=in.read(buffer))>0) out.write(buffer,0,n); }
+            finally { in.close(); out.close(); }
+        }
+    }
+
+    private void deleteRecursively(File file) throws IOException {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) deleteRecursively(child);
+        }
+        if (!file.delete()) throw new IOException("Cannot delete " + file.getName());
+    }
+
+    private void renameFile(File target) {
+        EditText input = new EditText(this); input.setSingleLine(true); input.setText(target.getName());
+        new android.app.AlertDialog.Builder(this).setTitle("Rename")
+            .setView(input).setNegativeButton("Cancel", null)
+            .setPositiveButton("Rename", (d,w) -> {
+                String name=input.getText().toString().trim();
+                if (name.isEmpty() || name.contains("/") || name.contains("\\") || name.equals(".") || name.equals("..")) return;
+                File dest=new File(target.getParentFile(),name);
+                if (dest.exists()) { Toast.makeText(this,"Name already exists",Toast.LENGTH_SHORT).show(); return; }
+                if (target.renameTo(dest)) {
+                    int index=indexOf(target); if(index>=0) openFiles.set(index,dest);
+                    String old=target.getAbsolutePath(); String value=buffers.remove(old);
+                    if(value!=null) buffers.put(dest.getAbsolutePath(),value);
+                    renderTabs(); showDrawer();
+                } else Toast.makeText(this,"Rename failed",Toast.LENGTH_SHORT).show();
+            }).show();
+    }
+
+    private void duplicateFile(File target) {
+        File dest = new File(target.getParentFile(), target.getName() + " copy");
+        int n=2; while(dest.exists()) dest=new File(target.getParentFile(),target.getName()+" copy "+(n++));
+        try { copyRecursively(target,dest); showDrawer(); }
+        catch(Exception e) { Toast.makeText(this,"Duplicate failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+    }
+
+    private void deleteFile(File target) {
+        new android.app.AlertDialog.Builder(this).setTitle("Delete " + target.getName() + "?")
+            .setMessage("This action cannot be undone.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{
+                try {
+                    deleteRecursively(target);
+                    for(int i=openFiles.size()-1;i>=0;i--) if(openFiles.get(i).equals(target) ||
+                        openFiles.get(i).getPath().startsWith(target.getPath()+File.separator)) openFiles.remove(i);
+                    buffers.keySet().removeIf(k -> k.equals(target.getAbsolutePath()) ||
+                        k.startsWith(target.getAbsolutePath()+File.separator));
+                    if(activeIndex>=openFiles.size()) activeIndex=openFiles.size()-1;
+                    renderTabs(); if(activeFile()!=null) loadActiveFile(); else { codeEditor.setText(""); filenameLabel.setText("No file"); }
+                    showDrawer();
+                } catch(Exception e) { Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+            }).show();
+    }
+
+    private void chooseImportTarget(File directory) {
+        importTarget=directory;
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*");
+        startActivityForResult(intent,7101);
+    }
+
+    private void exportFile(File target) {
+        if (target.isDirectory()) { Toast.makeText(this,"Folder export is not available yet; export individual files.",Toast.LENGTH_LONG).show(); return; }
+        importTarget=target;
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_TITLE,target.getName());
+        startActivityForResult(intent,7102);
+    }
+
+    private void shareFile(File target) {
+        if(target.isDirectory()) { Toast.makeText(this,"Select a file inside the folder to share.",Toast.LENGTH_LONG).show(); return; }
+        try {
+            android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",target);
+            Intent send=new Intent(Intent.ACTION_SEND); send.setType("*/*");
+            send.putExtra(Intent.EXTRA_STREAM,uri); send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send,"Share file"));
+        } catch(Exception e) { Toast.makeText(this,"Share failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(resultCode!=RESULT_OK || data==null || data.getData()==null) return;
+        try {
+            if(requestCode==7101 && importTarget!=null) {
+                String name="imported_file";
+                android.database.Cursor c=getContentResolver().query(data.getData(),null,null,null,null);
+                if(c!=null) { try { int i=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if(i>=0&&c.moveToFirst()) name=c.getString(i); } finally { c.close(); } }
+                File dest=new File(importTarget,name); int n=2;
+                while(dest.exists()) dest=new File(importTarget,n+++"_"+name);
+                java.io.InputStream in=getContentResolver().openInputStream(data.getData());
+                java.io.OutputStream out=new java.io.FileOutputStream(dest);
+                try { byte[] b=new byte[8192]; int count; while((count=in.read(b))>0) out.write(b,0,count); }
+                finally { in.close(); out.close(); }
+                showDrawer(); Toast.makeText(this,"Imported "+dest.getName(),Toast.LENGTH_SHORT).show();
+            } else if(requestCode==7102 && importTarget!=null) {
+                java.io.InputStream in=new java.io.FileInputStream(importTarget);
+                java.io.OutputStream out=getContentResolver().openOutputStream(data.getData());
+                try { byte[] b=new byte[8192]; int count; while((count=in.read(b))>0) out.write(b,0,count); }
+                finally { in.close(); if(out!=null) out.close(); }
+                Toast.makeText(this,"Exported "+importTarget.getName(),Toast.LENGTH_SHORT).show();
+            }
+        } catch(Exception e) { Toast.makeText(this,"File operation failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+    }
+
+    private void showNewComponentDialog(File directory) {
+        final String[] types={"class","interface","enum","generic class","activity","xml","kotlin","txt","json"};
+        new android.app.AlertDialog.Builder(this).setTitle("New component")
+            .setItems(types,(d,which)->promptComponent(directory,types[which])).setNegativeButton("Cancel",null).show();
+    }
+
+    private void promptComponent(File directory,String type) {
+        LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(8),dp(18),dp(4));
+        EditText name=new EditText(this); name.setSingleLine(true); name.setHint(type.equals("xml")?"layout_name":"ComponentName"); form.addView(name);
+        android.widget.Spinner access=new android.widget.Spinner(this);
+        String[] accessValues={"public","protected","private","package-private"};
+        access.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,accessValues));
+        if(type.equals("xml")||type.equals("txt")||type.equals("json")||type.equals("kotlin")) access.setVisibility(View.GONE);
+        form.addView(access);
+        android.widget.CheckBox main=new android.widget.CheckBox(this); main.setText("Create with main() method"); main.setTextColor(Color.WHITE);
+        main.setVisibility(type.equals("class")||type.equals("generic class")?View.VISIBLE:View.GONE); form.addView(main);
+        android.widget.CheckBox onCreate=new android.widget.CheckBox(this); onCreate.setText("Activity includes onCreate()"); onCreate.setTextColor(Color.WHITE);
+        onCreate.setChecked(true); onCreate.setVisibility(type.equals("activity")?View.VISIBLE:View.GONE); form.addView(onCreate);
+        new android.app.AlertDialog.Builder(this).setTitle("Create "+type).setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->createComponent(directory,type,name.getText().toString().trim(),accessValues[access.getSelectedItemPosition()],main.isChecked(),onCreate.isChecked())).show();
+    }
+
+    private void createComponent(File directory,String type,String name,String access,boolean withMain,boolean withOnCreate) {
+        boolean sourceType=type.equals("class")||type.equals("interface")||type.equals("enum")||type.equals("generic class")||type.equals("activity")||type.equals("kotlin");
+        if(name.isEmpty() || (sourceType && !name.matches("[A-Za-z_][A-Za-z0-9_]*")) || (!sourceType && !name.matches("[A-Za-z0-9_.-]+"))) {
+            Toast.makeText(this,"Enter a valid component name.",Toast.LENGTH_LONG).show(); return;
+        }
+        File base=directory;
+        String ext;
+        boolean kotlin=type.equals("kotlin");
+        if(type.equals("xml")) { base=findProjectFolder("res/layout"); ext=".xml"; }
+        else if(type.equals("txt")) ext=".txt";
+        else if(type.equals("json")) ext=".json";
+        else if(kotlin) { base=findProjectFolder("src/main/java"); ext=".kt"; }
+        else { base=findProjectFolder("src/main/java"); ext=".java"; }
+        if(base==null) base=directory;
+        if(!base.exists()) base.mkdirs();
+        File dest=new File(base,name+(type.equals("xml")?".xml":type.equals("txt")?".txt":type.equals("json")?".json":kotlin?".kt":".java"));
+        if(dest.exists()) { Toast.makeText(this,"Component already exists.",Toast.LENGTH_SHORT).show(); return; }
+        String pkg=readPackageFromProject();
+        String modifier="package-private".equals(access)?"":access+" ";
+        String source="";
+        if(type.equals("xml")) source="<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n</LinearLayout>\n";
+        else if(type.equals("txt")) source="";
+        else if(type.equals("json")) source="{\n  \"name\": \""+name+"\"\n}\n";
+        else if(kotlin) source="package "+pkg+"\n\nclass "+name+" {\n}\n";
+        else if(type.equals("interface")) source="package "+pkg+";\n\n"+modifier+"interface "+name+" {\n}\n";
+        else if(type.equals("enum")) source="package "+pkg+";\n\n"+modifier+"enum "+name+" {\n    ;\n}\n";
+        else if(type.equals("activity")) source="package "+pkg+";\n\n"+modifier+"class "+name+" extends android.app.Activity {\n"+(withOnCreate?"    @Override\n    protected void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n    }\n":"")+"}\n";
+        else source="package "+pkg+";\n\n"+modifier+"class "+name+(type.equals("generic class")?"<T>":"")+" {\n"+(withMain?"    public static void main(String[] args) {\n    }\n":"")+"}\n";
+        try { FileOutputStream out=new FileOutputStream(dest); try{out.write(source.getBytes(StandardCharsets.UTF_8));}finally{out.close();}
+            openInTab(dest); showDrawer(); Toast.makeText(this,"Created "+dest.getName(),Toast.LENGTH_SHORT).show();
+        } catch(Exception e){Toast.makeText(this,"Create failed: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
+    private File findProjectFolder(String suffix) {
+        File[] found=new File[1]; findFolder(projectRoot,suffix,found); return found[0];
+    }
+    private void findFolder(File dir,String suffix,File[] found) {
+        if(found[0]!=null)return;
+        if(dir.getPath().replace(File.separatorChar,'/').endsWith(suffix)){found[0]=dir;return;}
+        File[] children=dir.listFiles(); if(children!=null)for(File f:children)if(f.isDirectory())findFolder(f,suffix,found);
+    }
+    private String readPackageFromProject() {
+        File marker=new File(projectRoot,".ideplus-project");
+        try { java.io.BufferedReader r=new java.io.BufferedReader(new java.io.FileReader(marker)); try {String line;while((line=r.readLine())!=null)if(line.startsWith("package="))return line.substring(8).trim();}finally{r.close();} } catch(Exception ignored){}
+        return "com.example.app";
     }
 
     private String[] completionWords() {
