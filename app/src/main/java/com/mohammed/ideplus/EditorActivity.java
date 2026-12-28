@@ -117,6 +117,10 @@ public class EditorActivity extends Activity {
 
         filenameLabel = label("", 14, Color.WHITE, true);
         toolbar.addView(filenameLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView open = label("OPEN", 11, Color.WHITE, true);
+        open.setPadding(dp(7), dp(8), dp(7), dp(8));
+        toolbar.addView(open);
+        open.setOnClickListener(v -> showOpenFilesDialog());
         TextView save = label("SAVE", 12, Color.WHITE, true);
         save.setGravity(Gravity.CENTER);
         save.setPadding(dp(12), dp(9), dp(12), dp(9));
@@ -187,6 +191,55 @@ public class EditorActivity extends Activity {
             p.setMargins(dp(2), dp(3), dp(2), dp(3));
             tabBar.addView(tab, p);
             tab.setOnClickListener(v -> switchTo(index));
+        }
+    }
+
+    private void showOpenFilesDialog() {
+        ArrayList<File> files = new ArrayList<>();
+        collectFiles(projectRoot, files);
+        if (files.isEmpty()) {
+            Toast.makeText(this, "No files found in this project.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[files.size()];
+        for (int i = 0; i < files.size(); i++) {
+            String relative = files.get(i).getAbsolutePath().substring(projectRoot.getAbsolutePath().length());
+            labels[i] = relative.replace(File.separator, " / ");
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Open project file")
+            .setItems(labels, (dialog, which) -> openInTab(files.get(which)))
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void collectFiles(File directory, ArrayList<File> result) {
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        java.util.Arrays.sort(children, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        for (File child : children) {
+            if (child.isDirectory()) collectFiles(child, result);
+            else if (!child.getName().equals(".ideplus-project") && child.length() <= 2 * 1024 * 1024)
+                result.add(child);
+        }
+    }
+
+    private void openInTab(File requested) {
+        try {
+            File file = requested.getCanonicalFile();
+            String prefix = projectRoot.getCanonicalPath() + File.separator;
+            if (!file.getPath().startsWith(prefix) || !file.isFile()) return;
+            saveCurrentBuffer();
+            int existing = indexOf(file);
+            if (existing >= 0) activeIndex = existing;
+            else {
+                openFiles.add(file);
+                activeIndex = openFiles.size() - 1;
+            }
+            renderTabs();
+            loadActiveFile();
+        } catch (IOException e) {
+            Toast.makeText(this, "Cannot open file.", Toast.LENGTH_SHORT).show();
         }
     }
 
