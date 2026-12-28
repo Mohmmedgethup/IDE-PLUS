@@ -2,5 +2,4 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <files-path name="internal_builds" path="IDE_PLUS/Builds/" />
     <external-files-path name="external_builds" path="IDE_PLUS/Builds/" />
-    <external-files-path name="external_app_files" path="../Builds/" />
 </paths>
