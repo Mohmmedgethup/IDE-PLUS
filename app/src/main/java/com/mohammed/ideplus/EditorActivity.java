@@ -44,6 +44,8 @@ public class EditorActivity extends Activity {
     private int activeIndex = -1;
     private boolean highlighting;
     private boolean wordWrap = true;
+    private ArrayAdapter<String> completionAdapter;
+    private String activeCompletionMode = "";
 
     private static final int COLOR_KEYWORD = Color.rgb(192, 132, 252);
     private static final int COLOR_STRING = Color.rgb(134, 239, 172);
@@ -180,8 +182,9 @@ public class EditorActivity extends Activity {
             android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
             android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         codeEditor.setThreshold(2);
-        codeEditor.setAdapter(new ArrayAdapter<String>(this,
-            android.R.layout.simple_dropdown_item_1line, completionWords()));
+        completionAdapter = new ArrayAdapter<String>(this,
+            android.R.layout.simple_dropdown_item_1line, completionWords("java"));
+        codeEditor.setAdapter(completionAdapter);
         codeEditor.setHorizontallyScrolling(false);
         codeEditor.setHorizontalScrollBarEnabled(true);
         codeEditor.setDropDownHeight(dp(180));
@@ -654,15 +657,310 @@ public class EditorActivity extends Activity {
         return "com.example.app";
     }
 
-    private String[] completionWords() {
+    private void updateCompletionContext(Editable editable) {
+        if (codeEditor == null || activeFile() == null) return;
+        int cursor = codeEditor.getSelectionStart();
+        if (cursor < 0 || cursor > editable.length()) cursor = editable.length();
+
+        int tokenStart = cursor;
+        while (tokenStart > 0) {
+            char ch = editable.charAt(tokenStart - 1);
+            if (Character.isLetterOrDigit(ch) || ch == '_' || ch == '
+
+    private void renderTabs() {
+        if (tabBar == null) return;
+        tabBar.removeAllViews();
+        for (int i = 0; i < openFiles.size(); i++) {
+            final int index = i;
+            boolean selected = i == activeIndex;
+            TextView tab = label(openFiles.get(i).getName() + (selected ? "  ●" : ""),
+                12, selected ? Color.WHITE : Color.rgb(148, 163, 184), selected);
+            tab.setGravity(Gravity.CENTER);
+            tab.setSingleLine(true);
+            tab.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tab.setPadding(dp(6), 0, dp(6), 0);
+            tab.setBackgroundColor(selected ? Color.rgb(37, 58, 91) : Color.rgb(18, 28, 45));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(116), dp(42));
+            p.setMargins(dp(2), dp(3), dp(2), dp(3));
+            tabBar.addView(tab, p);
+            tab.setOnClickListener(v -> switchTo(index));
+        }
+    }
+
+    private void showOpenFilesDialog() {
+        ArrayList<File> files = new ArrayList<>();
+        collectFiles(projectRoot, files);
+        if (files.isEmpty()) {
+            Toast.makeText(this, "No files found in this project.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[files.size()];
+        for (int i = 0; i < files.size(); i++) {
+            String relative = files.get(i).getAbsolutePath().substring(projectRoot.getAbsolutePath().length());
+            labels[i] = relative.replace(File.separator, " / ");
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Open project file")
+            .setItems(labels, (dialog, which) -> openInTab(files.get(which)))
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void collectFiles(File directory, ArrayList<File> result) {
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        java.util.Arrays.sort(children, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        for (File child : children) {
+            if (child.isDirectory()) collectFiles(child, result);
+            else if (!child.getName().equals(".ideplus-project") && child.length() <= 2 * 1024 * 1024)
+                result.add(child);
+        }
+    }
+
+    private void openInTab(File requested) {
+        try {
+            File file = requested.getCanonicalFile();
+            String prefix = projectRoot.getCanonicalPath() + File.separator;
+            if (!file.getPath().startsWith(prefix) || !file.isFile()) return;
+            saveCurrentBuffer();
+            int existing = indexOf(file);
+            if (existing >= 0) activeIndex = existing;
+            else {
+                openFiles.add(file);
+                activeIndex = openFiles.size() - 1;
+            }
+            renderTabs();
+            loadActiveFile();
+        } catch (IOException e) {
+            Toast.makeText(this, "Cannot open file.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void switchTo(int index) {
+        if (index < 0 || index >= openFiles.size() || index == activeIndex) return;
+        saveCurrentBuffer();
+        activeIndex = index;
+        renderTabs();
+        loadActiveFile();
+    }
+
+    private void loadActiveFile() {
+        File file = activeFile();
+        if (file == null || codeEditor == null) return;
+        String text = buffers.get(file.getAbsolutePath());
+        if (text == null) {
+            try {
+                FileInputStream in = new FileInputStream(file);
+                try {
+                    byte[] data = new byte[(int) file.length()];
+                    int offset = 0;
+                    while (offset < data.length) {
+                        int count = in.read(data, offset, data.length - offset);
+                        if (count < 0) break;
+                        offset += count;
+                    }
+                    text = new String(data, 0, offset, StandardCharsets.UTF_8);
+                } finally { in.close(); }
+            } catch (IOException e) {
+                text = "";
+                Toast.makeText(this, "Could not read " + file.getName(), Toast.LENGTH_LONG).show();
+            }
+        }
+        codeEditor.setText(text);
+        filenameLabel.setText(file.getName());
+        codeEditor.setSelection(codeEditor.length());
+        highlight(codeEditor.getText());
+    }
+
+    private void saveCurrentBuffer() {
+        File file = activeFile();
+        if (file != null && codeEditor != null) {
+            buffers.put(file.getAbsolutePath(), codeEditor.getText().toString());
+        }
+    }
+
+    private void installSyntaxHighlighting() {
+        codeEditor.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable editable) {
+                saveCurrentBuffer();
+                if (!highlighting) highlight(editable);
+                updateCompletionContext(editable);
+            }
+        });
+    }
+
+    private void highlight(Editable editable) {
+        highlighting = true;
+        try {
+            ForegroundColorSpan[] old = editable.getSpans(0, editable.length(), ForegroundColorSpan.class);
+            for (ForegroundColorSpan span : old) editable.removeSpan(span);
+            String ext = extension(activeFile());
+            if ("xml".equals(ext)) {
+                apply(editable, "<[^>]+>", COLOR_TAG);
+                apply(editable, "\\b[a-zA-Z_:][-a-zA-Z0-9_:.]*(?=\\s*=)", COLOR_KEYWORD);
+                apply(editable, "\"(?:\\\\.|[^\"\\\\])*\"", COLOR_STRING);
+                apply(editable, "<!--[\\s\\S]*?-->", COLOR_COMMENT);
+            } else {
+                String keywords = "class|interface|enum|public|private|protected|static|final|void|int|long|float|double|boolean|char|byte|short|new|return|if|else|for|while|do|switch|case|break|continue|try|catch|finally|throw|throws|extends|implements|this|super|null|true|false|package|import|var|val|fun|object|when|is|in|as|data|override|abstract|const|suspend|lateinit|companion";
+                apply(editable, "\\b(" + keywords + ")\\b", COLOR_KEYWORD);
+                apply(editable, "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'", COLOR_STRING);
+                apply(editable, "//[^\\n]*|/\\*[\\s\\S]*?\\*/", COLOR_COMMENT);
+                apply(editable, "\\b\\d+(?:\\.\\d+)?[fFlL]?\\b", COLOR_NUMBER);
+            }
+        } finally { highlighting = false; }
+    }
+
+    private void apply(Editable editable, String expression, int color) {
+        Matcher matcher = Pattern.compile(expression).matcher(editable);
+        while (matcher.find()) editable.setSpan(new ForegroundColorSpan(color),
+            matcher.start(), matcher.end(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private void saveFile() {
+        File file = activeFile();
+        if (file == null) return;
+        saveCurrentBuffer();
+        try {
+            String prefix = projectRoot.getCanonicalPath() + File.separator;
+            if (!file.getCanonicalPath().startsWith(prefix)) throw new IOException("Invalid file location.");
+            FileOutputStream out = new FileOutputStream(file, false);
+            try { out.write(buffers.get(file.getAbsolutePath()).getBytes(StandardCharsets.UTF_8)); }
+            finally { out.close(); }
+            Toast.makeText(this, "Saved " + file.getName(), Toast.LENGTH_SHORT).show();
+        } catch (IOException e) {
+            Toast.makeText(this, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void toggleWordWrap() {
+        // Re-assert LTR every time the scrolling mode changes. START follows the
+        // device locale and can incorrectly resolve to RIGHT on Arabic devices.
+        codeEditor.setTextDirection(View.TEXT_DIRECTION_LTR);
+        codeEditor.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        codeEditor.setGravity(Gravity.TOP | Gravity.LEFT);
+        wordWrap = !wordWrap;
+        codeEditor.setHorizontallyScrolling(!wordWrap);
+        codeEditor.setHorizontalScrollBarEnabled(!wordWrap);
+        codeEditor.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        codeEditor.requestLayout();
+        codeEditor.invalidate();
+        wrapButton.setText(wordWrap ? "WRAP" : "H-SCROLL");
+    }
+
+    private String extension(File file) {
+        if (file == null) return "";
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(java.util.Locale.US);
+    }
+
+    private TextView label(String value, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        return view;
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
+ || ch == ':') tokenStart--;
+            else break;
+        }
+        String prefix = editable.subSequence(tokenStart, cursor).toString();
+        char beforeToken = tokenStart > 0 ? editable.charAt(tokenStart - 1) : '\0';
+        String ext = extension(activeFile());
+        String mode;
+
+        if ("xml".equals(ext)) {
+            String beforeCursor = editable.subSequence(0, cursor).toString();
+            int openTag = beforeCursor.lastIndexOf('<');
+            int closeTag = beforeCursor.lastIndexOf('>');
+            if (openTag > closeTag) {
+                mode = beforeToken == '<' ? "xml-tag" : "xml-attr";
+            } else {
+                mode = "xml";
+            }
+        } else if (beforeToken == '.') {
+            mode = "member";
+        } else if (beforeToken == '@') {
+            mode = "annotation";
+        } else if ("kt".equals(ext) || "kts".equals(ext)) {
+            mode = "kotlin";
+        } else {
+            mode = "java";
+        }
+
+        if (!mode.equals(activeCompletionMode)) {
+            activeCompletionMode = mode;
+            completionAdapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_dropdown_item_1line, completionWords(mode));
+            codeEditor.setAdapter(completionAdapter);
+        }
+        if (prefix.length() >= 2 && completionAdapter != null) {
+            completionAdapter.getFilter().filter(prefix);
+        }
+    }
+
+    private String[] completionWords(String mode) {
+        if ("xml-tag".equals(mode)) return new String[] {
+            "LinearLayout", "RelativeLayout", "FrameLayout", "ConstraintLayout",
+            "TextView", "EditText", "Button", "ImageView", "ImageButton",
+            "ScrollView", "HorizontalScrollView", "RecyclerView", "ProgressBar",
+            "Switch", "CheckBox", "RadioButton", "androidx.cardview.widget.CardView"
+        };
+        if ("xml-attr".equals(mode)) return new String[] {
+            "android:layout_width", "android:layout_height", "android:id",
+            "android:orientation", "android:gravity", "android:layout_gravity",
+            "android:text", "android:textSize", "android:textColor",
+            "android:background", "android:padding", "android:paddingStart",
+            "android:paddingEnd", "android:margin", "android:layout_margin",
+            "android:hint", "android:src", "android:contentDescription",
+            "android:visibility", "android:clickable", "android:focusable",
+            "match_parent", "wrap_content"
+        };
+        if ("xml".equals(mode)) return new String[] {
+            "LinearLayout", "ConstraintLayout", "FrameLayout", "TextView", "EditText",
+            "Button", "ImageView", "ScrollView", "android:layout_width",
+            "android:layout_height", "android:id", "android:orientation",
+            "match_parent", "wrap_content"
+        };
+        if ("member".equals(mode)) return new String[] {
+            "setText(", "getText()", "setTextColor(", "setTextSize(",
+            "setOnClickListener(", "setVisibility(", "setEnabled(",
+            "setBackground(", "setBackgroundColor(", "setPadding(",
+            "findViewById(", "getContext()", "getResources()",
+            "length()", "isEmpty()", "equals(", "toString()",
+            "add(", "remove(", "clear()", "size()", "get("
+        };
+        if ("annotation".equals(mode)) return new String[] {
+            "Override", "Deprecated", "SuppressWarnings", "Nullable", "NonNull",
+            "Keep", "RequiresApi", "TargetApi"
+        };
+        if ("kotlin".equals(mode)) return new String[] {
+            "fun", "val", "var", "class", "object", "interface", "enum",
+            "data", "sealed", "abstract", "override", "private", "public",
+            "protected", "internal", "return", "if", "else", "when", "for",
+            "while", "in", "is", "as", "this", "super", "null", "true", "false",
+            "suspend", "lateinit", "companion", "init", "by", "try", "catch",
+            "Activity", "Bundle", "onCreate", "setContentView", "findViewById"
+        };
         return new String[] {
-            "public", "private", "protected", "class", "interface", "enum", "void", "int",
-            "String", "boolean", "return", "if", "else", "for", "while", "new", "this",
-            "super", "static", "final", "package", "import", "extends", "implements",
-            "Activity", "Bundle", "onCreate", "setContentView", "findViewById",
-            "fun", "val", "var", "object", "override", "data", "when", "suspend",
-            "android", "layout_width", "layout_height", "match_parent", "wrap_content",
-            "orientation", "gravity", "text", "textSize", "id", "background", "padding"
+            "public", "private", "protected", "class", "interface", "enum",
+            "void", "int", "long", "float", "double", "boolean", "String",
+            "char", "byte", "short", "return", "if", "else", "for", "while",
+            "switch", "case", "try", "catch", "finally", "throw", "throws",
+            "new", "this", "super", "static", "final", "abstract", "package",
+            "import", "extends", "implements", "Activity", "AppCompatActivity",
+            "Bundle", "View", "TextView", "EditText", "Button", "LinearLayout",
+            "OnClickListener", "onCreate", "setContentView", "findViewById",
+            "setOnClickListener", "getApplicationContext", "Intent", "Toast",
+            "ArrayList", "HashMap", "Runnable", "Override", "Deprecated"
         };
     }
 
@@ -785,6 +1083,7 @@ public class EditorActivity extends Activity {
             @Override public void afterTextChanged(Editable editable) {
                 saveCurrentBuffer();
                 if (!highlighting) highlight(editable);
+                updateCompletionContext(editable);
             }
         });
     }
