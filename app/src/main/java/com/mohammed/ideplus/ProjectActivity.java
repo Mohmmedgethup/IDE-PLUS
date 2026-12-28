@@ -208,12 +208,15 @@ public class ProjectActivity extends Activity {
         write(root, "build.gradle", rootGradle);
         write(root, "gradle.properties", "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n");
         String appGradle = appPlugins + "\nandroid {\n    namespace '" + packageName + "'\n    compileSdk 33\n" +
-            "    defaultConfig { applicationId '" + packageName + "'; minSdk 21; targetSdk 28; versionCode 1; versionName '1.0' }\n" +
+            "    defaultConfig { applicationId '" + packageName + "'; minSdk " + minSdk + "; targetSdk 28; versionCode 1; versionName '1.0' }\n" +
             "    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }\n" +
             "    kotlinOptions { jvmTarget = '1.8' }\n}\n";
         write(root, "app/build.gradle", appGradle);
         write(root, "app/src/main/AndroidManifest.xml",
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:theme=\"@android:style/Theme.Material.Light.NoActionBar\" android:label=\"" + root.getName() + "\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>\n");
+            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<manifest xmlns:android=\\"http://schemas.android.com/apk/res/android\\">" +
+            (maxSdk == 0 ? "" : "<uses-sdk android:maxSdkVersion=\\"" + maxSdk + "\\"/>") +
+            "<application android:theme=\\"@android:style/Theme.Material.Light.NoActionBar\\" android:label=\\"" + root.getName() +
+            "\\"><activity android:name=\\".MainActivity\\" android:exported=\\"true\\"><intent-filter><action android:name=\\"android.intent.action.MAIN\\"/><category android:name=\\"android.intent.category.LAUNCHER\\"/></intent-filter></activity></application></manifest>\\n");
         write(root, "app/src/main/res/layout/activity_main.xml",
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:gravity=\"center\" android:orientation=\"vertical\" android:padding=\"24dp\"><TextView android:id=\"@+id/messageText\" android:layout_width=\"wrap_content\" android:layout_height=\"wrap_content\" android:text=\"Hello from " + root.getName() + "\" android:textSize=\"22sp\" /></LinearLayout>\n");
 
