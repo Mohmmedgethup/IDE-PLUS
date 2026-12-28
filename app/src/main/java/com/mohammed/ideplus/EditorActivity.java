@@ -234,15 +234,41 @@ public class EditorActivity extends Activity {
         drawerContent.addView(root);
         root.setOnClickListener(v -> { hideDrawer(); });
         addTreeEntries(projectRoot, drawerContent, 0);
+        boolean opening = drawer.getVisibility() != View.VISIBLE;
+        drawer.animate().cancel();
+        drawerScrim.animate().cancel();
         drawer.setVisibility(View.VISIBLE);
-        drawerScrim.setVisibility(View.VISIBLE);
         drawer.bringToFront();
+        drawerScrim.setVisibility(View.VISIBLE);
+        if (opening) {
+            drawer.setTranslationX(-dp(300));
+            drawerScrim.setAlpha(0f);
+            drawer.animate().translationX(0f).setDuration(460)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                .start();
+            drawerScrim.animate().alpha(1f).setDuration(380).start();
+        } else {
+            drawer.setTranslationX(0f);
+            drawerScrim.setAlpha(1f);
+        }
     }
 
     private void hideDrawer() {
         android.view.View drawer = (android.view.View) drawerContent.getTag();
-        drawer.setVisibility(View.GONE);
-        drawerScrim.setVisibility(View.GONE);
+        if (drawer.getVisibility() != View.VISIBLE) return;
+        drawer.animate().cancel();
+        drawerScrim.animate().cancel();
+        drawer.animate().translationX(-dp(300)).setDuration(420)
+            .setInterpolator(new android.view.animation.AccelerateInterpolator(1.2f))
+            .withEndAction(() -> {
+                drawer.setVisibility(View.GONE);
+                drawer.setTranslationX(0f);
+            }).start();
+        drawerScrim.animate().alpha(0f).setDuration(320)
+            .withEndAction(() -> {
+                drawerScrim.setVisibility(View.GONE);
+                drawerScrim.setAlpha(1f);
+            }).start();
     }
 
     private void addTreeEntries(File directory, LinearLayout parent, int depth) {
