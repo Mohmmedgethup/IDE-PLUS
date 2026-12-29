@@ -49,9 +49,19 @@ public class ProjectActivity extends Activity {
         page.setPadding(dp(22), dp(24), dp(22), dp(28));
         scroll.addView(page);
 
-        TextView back = label("‹  IDE PLUS", 15, blue, true);
-        page.addView(back);
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = label("‹", 30, white, true);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(round(Color.rgb(23, 35, 56), dp(24)));
+        page.addView(topBar, params(-1, dp(48)));
+        topBar.addView(back, params(dp(46), dp(46)));
         back.setOnClickListener(v -> finish());
+        TextView topLabel = label("IDE PLUS", 14, blue, true);
+        LinearLayout.LayoutParams topLabelParams = params(-2, -2);
+        topLabelParams.leftMargin = dp(12);
+        topBar.addView(topLabel, topLabelParams);
 
         TextView title = label("Create new project", 26, white, true);
         LinearLayout.LayoutParams titleParams = params(-1, -2);
@@ -67,6 +77,8 @@ public class ProjectActivity extends Activity {
         projectNameInput.setTextColor(white);
         projectNameInput.setHintTextColor(muted);
         projectNameInput.setHint("Example: MyFirstApp");
+        projectNameInput.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
+        projectNameInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         addInput(page, projectNameInput);
 
         addFieldLabel(page, "PACKAGE NAME", muted);
@@ -76,6 +88,8 @@ public class ProjectActivity extends Activity {
         packageInput.setTextColor(white);
         packageInput.setHintTextColor(muted);
         packageInput.setHint("com.example.myapp");
+        packageInput.setBackground(round(Color.rgb(23, 35, 56), dp(10)));
+        packageInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         addInput(page, packageInput);
 
         addFieldLabel(page, "PROGRAMMING LANGUAGE", muted);
