@@ -90,9 +90,9 @@ public class ProjectExplorerActivity extends Activity {
         TextView name = text("📁  " + project.getName(), 16, white, true);
         card.addView(name);
         TextView detail = text("Android project  •  Open main files", 12, muted, false);
-        LinearLayout.LayoutParams dp = params(-1, -2);
-        dp.topMargin = dp(5);
-        card.addView(detail, dp);
+        LinearLayout.LayoutParams detailParams = params(-1, -2);
+        detailParams.topMargin = dp(5);
+        card.addView(detail, detailParams);
 
         LinearLayout.LayoutParams cp = params(-1, -2);
         cp.bottomMargin = dp(10);
