@@ -208,7 +208,18 @@ public class ProjectActivity extends Activity {
             "zipStoreBase=GRADLE_USER_HOME\n" +
             "zipStorePath=wrapper/dists\n");
         mkdir(resDir);
-        mkdir(new File(root, "app/src/main/res/values"));
+        File resourceRoot = new File(root, "app/src/main/res");
+        String[] resourceFolders = {
+            "anim", "animator", "color", "drawable", "drawable-ldpi", "drawable-mdpi",
+            "drawable-hdpi", "drawable-xhdpi", "drawable-xxhdpi", "drawable-xxxhdpi",
+            "font", "layout-land", "menu", "mipmap-ldpi", "mipmap-mdpi", "mipmap-hdpi",
+            "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi", "navigation", "raw",
+            "values", "values-land", "values-night", "xml"
+        };
+        for (String folder : resourceFolders) mkdir(new File(resourceRoot, folder));
+        File assets = new File(root, "app/src/main/assets");
+        mkdir(new File(assets, "documents"));
+        mkdir(new File(assets, "demo"));
 
         write(root, "settings.gradle", "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\n" +
             "dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\n" +
