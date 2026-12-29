@@ -43,6 +43,8 @@ public class EditorActivity extends Activity {
     private LinearLayout tabBar;
     private TextView filenameLabel;
     private TextView wrapButton;
+    private TextView undoButton;
+    private TextView redoButton;
     private File projectRoot;
     private final ArrayList<File> openFiles = new ArrayList<>();
     private final Map<String, String> buffers = new HashMap<>();
@@ -170,17 +172,18 @@ public class EditorActivity extends Activity {
         toolbar.addView(save);
         save.setOnClickListener(v -> saveFile());
 
-        TextView undo = label("↶", 20, Color.WHITE, true);
-        undo.setGravity(Gravity.CENTER);
-        undo.setPadding(dp(7), dp(8), dp(7), dp(8));
-        toolbar.addView(undo);
-        undo.setOnClickListener(v -> undoEdit());
+        undoButton = label("↶", 20, Color.WHITE, true);
+        undoButton.setGravity(Gravity.CENTER);
+        undoButton.setPadding(dp(7), dp(8), dp(7), dp(8));
+        toolbar.addView(undoButton);
+        undoButton.setOnClickListener(v -> undoEdit());
 
-        TextView redo = label("↷", 20, Color.WHITE, true);
-        redo.setGravity(Gravity.CENTER);
-        redo.setPadding(dp(7), dp(8), dp(7), dp(8));
-        toolbar.addView(redo);
-        redo.setOnClickListener(v -> redoEdit());
+        redoButton = label("↷", 20, Color.WHITE, true);
+        redoButton.setGravity(Gravity.CENTER);
+        redoButton.setPadding(dp(7), dp(8), dp(7), dp(8));
+        toolbar.addView(redoButton);
+        redoButton.setOnClickListener(v -> redoEdit());
+        updateUndoRedoButtons();
 
         wrapButton = label("WRAP", 11, Color.WHITE, true);
         wrapButton.setGravity(Gravity.CENTER);
@@ -194,12 +197,14 @@ public class EditorActivity extends Activity {
         tabBar = new LinearLayout(this);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
         tabScroll.addView(tabBar);
-        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, dp(48));
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
         tabsParams.topMargin = dp(5);
         page.addView(tabScroll, tabsParams);
 
         LinearLayout editorRow = new LinearLayout(this);
         editorRow.setOrientation(LinearLayout.HORIZONTAL);
+        editorRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        editorRow.setTextDirection(View.TEXT_DIRECTION_LTR);
         editorRow.setBackgroundColor(Color.rgb(15, 23, 42));
         lineNumbers = new TextView(this);
         lineNumbers.setText("1");
@@ -207,6 +212,7 @@ public class EditorActivity extends Activity {
         lineNumbers.setTextSize(14);
         lineNumbers.setTypeface(android.graphics.Typeface.MONOSPACE);
         lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
+        lineNumbers.setTextDirection(View.TEXT_DIRECTION_LTR);
         lineNumbers.setPadding(dp(8), dp(12), dp(8), dp(12));
         lineNumbers.setBackgroundColor(Color.rgb(15, 23, 42));
         editorRow.addView(lineNumbers, new LinearLayout.LayoutParams(dp(44), -1));
@@ -854,10 +860,10 @@ public class EditorActivity extends Activity {
             tab.setGravity(Gravity.CENTER);
             tab.setSingleLine(true);
             tab.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            tab.setPadding(dp(6), 0, dp(6), 0);
+            tab.setPadding(dp(8), dp(6), dp(8), dp(6));
             tab.setBackgroundColor(selected ? Color.rgb(37, 58, 91) : Color.rgb(18, 28, 45));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(116), dp(42));
-            p.setMargins(dp(2), dp(3), dp(2), dp(3));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(116), -2);
+            p.setMargins(dp(2), dp(2), dp(2), dp(2));
             tabBar.addView(tab, p);
             tab.setOnClickListener(v -> switchTo(index));
         }
@@ -947,6 +953,7 @@ public class EditorActivity extends Activity {
         suppressHistory = false;
         undoHistory.clear();
         redoHistory.clear();
+        updateUndoRedoButtons();
         filenameLabel.setText(file.getName());
         updateLineNumbers(codeEditor.getText());
         codeEditor.setSelection(codeEditor.length());
@@ -972,9 +979,20 @@ public class EditorActivity extends Activity {
         keys.setOrientation(LinearLayout.HORIZONTAL);
         keys.setGravity(Gravity.CENTER_VERTICAL);
         keys.setPadding(dp(2), dp(3), dp(2), dp(3));
-        String[] symbols = {"{", "}", "(", ")", "[", "]", "<", ">", ";", ":", "=", "+",
-            "-", "*", "/", "%", "&&", "||", "!", "==", "!=", "->", "=>", "_", ".", ",",
-            "?", "@", "#", "$", "'", "\"", "\\", "|", "&", "^", "~", "4SP", "TAB"};
+        TextView tabKey = label("→", 19, Color.WHITE, true);
+        tabKey.setGravity(Gravity.CENTER);
+        tabKey.setPadding(dp(12), dp(8), dp(12), dp(8));
+        tabKey.setMinWidth(dp(44));
+        tabKey.setBackgroundColor(Color.rgb(37, 99, 235));
+        LinearLayout.LayoutParams tabKeyParams = new LinearLayout.LayoutParams(-2, dp(42));
+        tabKeyParams.setMargins(dp(2), 0, dp(4), 0);
+        keys.addView(tabKey, tabKeyParams);
+        tabKey.setOnClickListener(v -> insertEditorText("    "));
+
+        // Ordered from most frequently used beside TAB to less frequently used at the far end.
+        String[] symbols = {"(", ")", "{", "}", "[", "]", ";", ".", "=", "\"", "'", ":",
+            ",", "+", "-", "*", "/", "%", "&&", "||", "!", "?", "@", "#", "$",
+            "<", ">", "_", "->", "=>", "\\", "|", "&", "^", "~", "==" , "!="};
         for (String symbol : symbols) {
             TextView key = label(symbol, 14, Color.WHITE, true);
             key.setGravity(Gravity.CENTER);
@@ -984,8 +1002,10 @@ public class EditorActivity extends Activity {
             LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-2, dp(42));
             kp.setMargins(dp(2), 0, dp(2), 0);
             keys.addView(key, kp);
-            key.setOnClickListener(v -> insertEditorText(
-                "4SP".equals(symbol) || "TAB".equals(symbol) ? "    " : symbol));
+            key.setOnClickListener(v -> {
+                if ("\"".equals(symbol) || "'".equals(symbol)) insertEditorPair(symbol);
+                else insertEditorText(symbol);
+            });
         }
         scroll.addView(keys);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(48));
@@ -1003,6 +1023,31 @@ public class EditorActivity extends Activity {
         codeEditor.setSelection(start + value.length());
     }
 
+    private void insertEditorPair(String quote) {
+        if (codeEditor == null) return;
+        codeEditor.requestFocus();
+        Editable editable = codeEditor.getText();
+        int start = Math.max(0, codeEditor.getSelectionStart());
+        int end = Math.max(start, codeEditor.getSelectionEnd());
+        editable.replace(start, end, quote + quote);
+        codeEditor.setSelection(start + quote.length());
+    }
+
+    private void updateUndoRedoButtons() {
+        if (undoButton != null) {
+            boolean canUndo = !undoHistory.isEmpty();
+            undoButton.setEnabled(canUndo);
+            undoButton.setTextColor(canUndo ? Color.WHITE : Color.rgb(71, 85, 105));
+            undoButton.setAlpha(canUndo ? 1f : 0.55f);
+        }
+        if (redoButton != null) {
+            boolean canRedo = !redoHistory.isEmpty();
+            redoButton.setEnabled(canRedo);
+            redoButton.setTextColor(canRedo ? Color.WHITE : Color.rgb(71, 85, 105));
+            redoButton.setAlpha(canRedo ? 1f : 0.55f);
+        }
+    }
+
     private void undoEdit() {
         if (undoHistory.isEmpty()) {
             Toast.makeText(this, "Nothing to undo", Toast.LENGTH_SHORT).show();
@@ -1010,6 +1055,7 @@ public class EditorActivity extends Activity {
         }
         redoHistory.push(codeEditor.getText().toString());
         restoreEditorText(undoHistory.pop());
+        updateUndoRedoButtons();
     }
 
     private void redoEdit() {
@@ -1019,6 +1065,7 @@ public class EditorActivity extends Activity {
         }
         undoHistory.push(codeEditor.getText().toString());
         restoreEditorText(redoHistory.pop());
+        updateUndoRedoButtons();
     }
 
     private void restoreEditorText(String value) {
@@ -1029,6 +1076,8 @@ public class EditorActivity extends Activity {
         suppressHistory = false;
         saveCurrentBuffer();
         highlight(codeEditor.getText());
+        updateLineNumbers(codeEditor.getText());
+        updateUndoRedoButtons();
     }
 
     private void saveCurrentBuffer() {
@@ -1052,6 +1101,7 @@ public class EditorActivity extends Activity {
                     redoHistory.clear();
                 }
                 pendingHistoryText = null;
+                updateUndoRedoButtons();
                 saveCurrentBuffer();
                 updateLineNumbers(editable);
                 if (!highlighting) highlight(editable);
