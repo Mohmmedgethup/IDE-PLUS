@@ -359,12 +359,12 @@ public class EditorActivity extends Activity {
             selectedTreeItem = projectRoot;
             showDrawer();
         });
-        root.setOnLongClickListener(v -> {
-            selectedTreeItem = projectRoot;
-            showFileActions(projectRoot);
-            return true;
-        });
-        // A long-press on unused drawer space is deliberately consumed without a menu.
+        // The project-root row is navigation only. Long-pressing it or empty
+        // drawer space must never open the root actions dialog (for example "example").
+        root.setLongClickable(false);
+        android.view.View drawerSurface = (android.view.View) drawerContent.getTag();
+        drawerSurface.setLongClickable(true);
+        drawerSurface.setOnLongClickListener(v -> true);
         drawerContent.setLongClickable(true);
         drawerContent.setOnLongClickListener(v -> true);
         addTreeEntries(projectRoot, drawerContent, 0);
@@ -725,7 +725,15 @@ public class EditorActivity extends Activity {
         if (requested == null && selectedTreeItem != null) {
             requested = selectedTreeItem.isDirectory() ? selectedTreeItem : selectedTreeItem.getParentFile();
         }
-        final File target = requested != null && requested.isDirectory() ? requested : projectRoot;
+        File resolved = requested != null && requested.isDirectory() ? requested : projectRoot;
+        try {
+            resolved = resolved.getCanonicalFile();
+            ensureInsideProject(resolved);
+        } catch (IOException e) {
+            Toast.makeText(this, "Invalid destination folder.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final File target = resolved;
         final String[] types = {"folder", "class", "interface", "enum", "generic class",
             "activity", "xml layout", "resource files", "kotlin", "txt", "json"};
         new android.app.AlertDialog.Builder(this).setTitle("New component in " + relativePath(target))
@@ -747,10 +755,19 @@ public class EditorActivity extends Activity {
     }
 
     private void promptFolderName(File directory) {
+        final File parentDirectory;
+        try {
+            parentDirectory = directory.getCanonicalFile();
+            if (!parentDirectory.isDirectory()) throw new IOException("Destination is not a folder.");
+            ensureInsideProject(parentDirectory);
+        } catch (Exception e) {
+            Toast.makeText(this, "Invalid folder destination.", Toast.LENGTH_LONG).show();
+            return;
+        }
         EditText name = new EditText(this);
         name.setSingleLine(true);
         name.setHint("Folder name");
-        new android.app.AlertDialog.Builder(this).setTitle("New folder in " + relativePath(directory)).setView(name)
+        new android.app.AlertDialog.Builder(this).setTitle("New folder in " + relativePath(parentDirectory)).setView(name)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create", (dialog, which) -> {
                 String value = name.getText().toString().trim();
@@ -759,15 +776,24 @@ public class EditorActivity extends Activity {
                     Toast.makeText(this, "Enter a valid folder name.", Toast.LENGTH_LONG).show();
                     return;
                 }
-                File folder = new File(directory, value);
+                File folder = new File(parentDirectory, value);
+                try {
+                    folder = folder.getCanonicalFile();
+                    ensureInsideProject(folder);
+                } catch (IOException e) {
+                    Toast.makeText(this, "Invalid folder path.", Toast.LENGTH_LONG).show();
+                    return;
+                }
                 if (folder.exists()) {
                     Toast.makeText(this, "A file or folder with this name already exists.", Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (folder.mkdirs()) {
+                if (folder.mkdir()) {
+                    // Expand the selected parent chain so the new folder is rendered
+                    // as a direct child of the exact folder shown in the dialog path.
+                    expandTreeAncestors(parentDirectory);
                     selectedTreeItem = folder;
-                    expandTreeAncestors(directory);
-                    Toast.makeText(this, "Folder created.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Folder created in " + relativePath(parentDirectory), Toast.LENGTH_SHORT).show();
                     showDrawer();
                 } else Toast.makeText(this, "Could not create folder.", Toast.LENGTH_LONG).show();
             }).show();
