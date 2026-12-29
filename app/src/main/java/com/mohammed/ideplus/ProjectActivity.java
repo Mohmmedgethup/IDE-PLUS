@@ -222,23 +222,22 @@ public class ProjectActivity extends Activity {
         };
         for (String folder : resourceFolders) mkdir(new File(resourceRoot, folder));
         for (String folder : additionalResourceFolders) mkdir(new File(resourceRoot, folder));
-        File valuesDir = new File(resourceRoot, "values");
         write(root, "app/src/main/res/values/strings.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <string name=\\"app_name\\">" + root.getName() + "</string>\\n    <string name=\\"hello_message\\">Hello world</string>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">" + root.getName() + "</string>\n    <string name=\"hello_message\">Hello world</string>\n</resources>\n");
         write(root, "app/src/main/res/values/colors.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <color name=\\"color_primary\\">#3F51B5</color>\\n    <color name=\\"color_primary_dark\\">#303F9F</color>\\n    <color name=\\"color_accent\\">#FF4081</color>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"color_primary\">#3F51B5</color>\n    <color name=\"color_primary_dark\">#303F9F</color>\n    <color name=\"color_accent\">#FF4081</color>\n</resources>\n");
         write(root, "app/src/main/res/values/dimens.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <dimen name=\\"spacing_small\\">8dp</dimen>\\n    <dimen name=\\"spacing_medium\\">16dp</dimen>\\n    <dimen name=\\"spacing_large\\">24dp</dimen>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <dimen name=\"spacing_small\">8dp</dimen>\n    <dimen name=\"spacing_medium\">16dp</dimen>\n    <dimen name=\"spacing_large\">24dp</dimen>\n</resources>\n");
         write(root, "app/src/main/res/values/styles.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <style name=\\"AppTheme\\" parent=\\"android:style/Theme.Material.Light.NoActionBar\\" />\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"AppTheme\" parent=\"android:style/Theme.Material.Light.NoActionBar\" />\n</resources>\n");
         write(root, "app/src/main/res/values/arrays.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <string-array name=\\"example_items\\"><item>First</item><item>Second</item></string-array>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string-array name=\"example_items\"><item>First</item><item>Second</item></string-array>\n</resources>\n");
         write(root, "app/src/main/res/values/integers.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <integer name=\\"animation_duration\\">300</integer>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <integer name=\"animation_duration\">300</integer>\n</resources>\n");
         write(root, "app/src/main/res/values/bools.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <bool name=\\"is_feature_enabled\\">true</bool>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <bool name=\"is_feature_enabled\">true</bool>\n</resources>\n");
         write(root, "app/src/main/res/values/plurals.xml",
-            "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <plurals name=\\"item_count\\"><item quantity=\\"one\\">%d item</item><item quantity=\\"other\\">%d items</item></plurals>\\n</resources>\\n");
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <plurals name=\"item_count\"><item quantity=\"one\">%d item</item><item quantity=\"other\">%d items</item></plurals>\n</resources>\n");
         File assets = new File(root, "app/src/main/assets");
         mkdir(new File(assets, "documents"));
         mkdir(new File(assets, "demo"));
