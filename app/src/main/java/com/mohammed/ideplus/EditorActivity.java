@@ -25,7 +25,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -34,14 +36,17 @@ import java.util.zip.ZipOutputStream;
 public class EditorActivity extends Activity {
     public static final String EXTRA_FILE_PATH = "com.mohammed.ideplus.FILE_PATH";
     public static final String EXTRA_PROJECT_ROOT = "com.mohammed.ideplus.PROJECT_ROOT";
+    public static final String EXTRA_INITIAL_FILES = "com.mohammed.ideplus.INITIAL_FILES";
 
     private AutoCompleteTextView codeEditor;
+    private TextView lineNumbers;
     private LinearLayout tabBar;
     private TextView filenameLabel;
     private TextView wrapButton;
     private File projectRoot;
     private final ArrayList<File> openFiles = new ArrayList<>();
     private final Map<String, String> buffers = new HashMap<>();
+    private final Set<String> expandedDirectories = new HashSet<>();
     private int activeIndex = -1;
     private boolean highlighting;
     private boolean wordWrap = true;
@@ -88,17 +93,26 @@ public class EditorActivity extends Activity {
             File requestedRoot = new File(root).getCanonicalFile();
             if (projectRoot != null && !projectRoot.equals(requestedRoot)) return false;
             projectRoot = requestedRoot;
-            File requested = new File(path).getCanonicalFile();
             String prefix = projectRoot.getPath() + File.separator;
-            if (!requested.getPath().startsWith(prefix) || !requested.isFile()) return false;
-            saveCurrentBuffer();
-            int existing = indexOf(requested);
-            if (existing >= 0) activeIndex = existing;
-            else {
-                openFiles.add(requested);
-                activeIndex = openFiles.size() - 1;
+            String[] initial = intent.getStringArrayExtra(EXTRA_INITIAL_FILES);
+            ArrayList<File> requestedFiles = new ArrayList<>();
+            if (initial != null) {
+                for (String item : initial) {
+                    if (item == null) continue;
+                    File candidate = new File(item).getCanonicalFile();
+                    if (candidate.getPath().startsWith(prefix) && candidate.isFile() &&
+                        !requestedFiles.contains(candidate)) requestedFiles.add(candidate);
+                }
             }
-            return true;
+            File requested = new File(path).getCanonicalFile();
+            if (!requested.getPath().startsWith(prefix) || !requested.isFile()) return false;
+            if (!requestedFiles.contains(requested)) requestedFiles.add(0, requested);
+            saveCurrentBuffer();
+            for (File candidate : requestedFiles) {
+                if (indexOf(candidate) < 0) openFiles.add(candidate);
+            }
+            activeIndex = indexOf(requested);
+            return activeIndex >= 0;
         } catch (IOException e) {
             return false;
         }
