@@ -419,17 +419,20 @@ public class EditorActivity extends Activity {
             return a.getName().compareToIgnoreCase(b.getName());
         });
 
-        // Render every item into one vertical list. Indentation and explicit folder
-        // arrows show the real parent/child relationship without nested row containers.
+        // Each expanded folder owns a real child container. This preserves the
+        // parent/child hierarchy in the View tree instead of simulating it with
+        // indentation in one flattened list.
         for (File child : children) {
             if (child.getName().equals(".ideplus-project") || child.getName().equals(".git")) continue;
 
             boolean folder = child.isDirectory();
-            boolean expanded = folder && expandedDirectories.contains(treePathKey(child));
+            String childKey = treePathKey(child);
+            boolean expanded = folder && expandedDirectories.contains(childKey);
+
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(8 + depth * 20), dp(9), dp(6), dp(9));
+            row.setPadding(dp(8), dp(9), dp(6), dp(9));
             row.setMinimumHeight(dp(40));
             row.setBackgroundColor(child.equals(selectedTreeItem)
                 ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
@@ -447,10 +450,11 @@ public class EditorActivity extends Activity {
             row.setOnClickListener(v -> {
                 selectedTreeItem = child;
                 if (folder) {
-                    if (expandedDirectories.contains(child.getAbsolutePath())) {
+                    String key = treePathKey(child);
+                    if (expandedDirectories.contains(key)) {
                         removeExpandedDirectoryAndDescendants(child);
                     } else {
-                        expandedDirectories.add(treePathKey(child));
+                        expandedDirectories.add(key);
                     }
                     showDrawer();
                 } else {
@@ -485,7 +489,13 @@ public class EditorActivity extends Activity {
                 return true;
             });
 
-            if (expanded) addTreeEntries(child, parent, depth + 1);
+            if (expanded) {
+                LinearLayout childContainer = new LinearLayout(this);
+                childContainer.setOrientation(LinearLayout.VERTICAL);
+                childContainer.setPadding(dp(20), 0, 0, 0);
+                parent.addView(childContainer, new LinearLayout.LayoutParams(-1, -2));
+                addTreeEntries(child, childContainer, depth + 1);
+            }
         }
     }
 
