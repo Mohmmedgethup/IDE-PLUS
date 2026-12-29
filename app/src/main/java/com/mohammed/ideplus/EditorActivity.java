@@ -368,12 +368,14 @@ public class EditorActivity extends Activity {
                     if (tag instanceof LinearLayout) {
                         parent.removeView((LinearLayout) tag);
                         row.setTag(null);
+                        expandedDirectories.remove(child.getAbsolutePath());
                     } else {
                         int index = parent.indexOfChild(row);
                         LinearLayout nested = new LinearLayout(this);
                         nested.setOrientation(LinearLayout.VERTICAL);
                         parent.addView(nested, index + 1);
                         row.setTag(nested);
+                        expandedDirectories.add(child.getAbsolutePath());
                         addTreeEntries(child, nested, depth + 1);
                     }
                 } else {
@@ -381,6 +383,14 @@ public class EditorActivity extends Activity {
                     openInTab(child);
                 }
             });
+            if (child.isDirectory() && expandedDirectories.contains(child.getAbsolutePath())) {
+                LinearLayout nested = new LinearLayout(this);
+                nested.setOrientation(LinearLayout.VERTICAL);
+                int index = parent.indexOfChild(row);
+                parent.addView(nested, index + 1);
+                row.setTag(nested);
+                addTreeEntries(child, nested, depth + 1);
+            }
             row.setOnLongClickListener(v -> {
                 if (pendingTransfer != null) {
                     startFileDrag(row);
@@ -764,8 +774,13 @@ public class EditorActivity extends Activity {
                 android.R.layout.simple_dropdown_item_1line, completionWords(mode));
             codeEditor.setAdapter(completionAdapter);
         }
-        if (prefix.length() >= 2 && completionAdapter != null) {
-            completionAdapter.getFilter().filter(prefix);
+        if (prefix.length() >= 1 && completionAdapter != null) {
+            completionAdapter.getFilter().filter(prefix, count -> {
+                if (count > 0 && codeEditor != null && codeEditor.hasFocus()) codeEditor.showDropDown();
+                else if (codeEditor != null) codeEditor.dismissDropDown();
+            });
+        } else if (codeEditor != null) {
+            codeEditor.dismissDropDown();
         }
     }
 
@@ -931,8 +946,59 @@ public class EditorActivity extends Activity {
         undoHistory.clear();
         redoHistory.clear();
         filenameLabel.setText(file.getName());
+        updateLineNumbers(codeEditor.getText());
         codeEditor.setSelection(codeEditor.length());
         highlight(codeEditor.getText());
+    }
+
+    private void updateLineNumbers(CharSequence source) {
+        if (lineNumbers == null) return;
+        int count = 1;
+        for (int i = 0; i < source.length(); i++) if (source.charAt(i) == '\n') count++;
+        StringBuilder numbers = new StringBuilder();
+        for (int i = 1; i <= count; i++) {
+            numbers.append(i);
+            if (i < count) numbers.append('\n');
+        }
+        lineNumbers.setText(numbers.toString());
+    }
+
+    private void addSymbolBar(LinearLayout page) {
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout keys = new LinearLayout(this);
+        keys.setOrientation(LinearLayout.HORIZONTAL);
+        keys.setGravity(Gravity.CENTER_VERTICAL);
+        keys.setPadding(dp(2), dp(3), dp(2), dp(3));
+        String[] symbols = {"{", "}", "(", ")", "[", "]", "<", ">", ";", ":", "=", "+",
+            "-", "*", "/", "%", "&&", "||", "!", "==", "!=", "->", "=>", "_", ".", ",",
+            "?", "@", "#", "$", "'", "\"", "\\", "|", "&", "^", "~", "4SP", "TAB"};
+        for (String symbol : symbols) {
+            TextView key = label(symbol, 14, Color.WHITE, true);
+            key.setGravity(Gravity.CENTER);
+            key.setPadding(dp(9), dp(8), dp(9), dp(8));
+            key.setMinWidth(dp(38));
+            key.setBackgroundColor(Color.rgb(30, 41, 59));
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-2, dp(42));
+            kp.setMargins(dp(2), 0, dp(2), 0);
+            keys.addView(key, kp);
+            key.setOnClickListener(v -> insertEditorText(
+                "4SP".equals(symbol) || "TAB".equals(symbol) ? "    " : symbol));
+        }
+        scroll.addView(keys);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(48));
+        sp.topMargin = dp(4);
+        page.addView(scroll, sp);
+    }
+
+    private void insertEditorText(String value) {
+        if (codeEditor == null) return;
+        codeEditor.requestFocus();
+        Editable editable = codeEditor.getText();
+        int start = Math.max(0, codeEditor.getSelectionStart());
+        int end = Math.max(start, codeEditor.getSelectionEnd());
+        editable.replace(start, end, value);
+        codeEditor.setSelection(start + value.length());
     }
 
     private void undoEdit() {
@@ -985,6 +1051,7 @@ public class EditorActivity extends Activity {
                 }
                 pendingHistoryText = null;
                 saveCurrentBuffer();
+                updateLineNumbers(editable);
                 if (!highlighting) highlight(editable);
                 updateCompletionContext(editable);
             }
