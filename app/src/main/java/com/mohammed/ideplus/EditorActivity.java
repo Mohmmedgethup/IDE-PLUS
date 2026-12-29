@@ -329,8 +329,10 @@ public class EditorActivity extends Activity {
         drawerScrim.setOnClickListener(v -> hideDrawer());
 
         android.widget.ScrollView drawerScroll = new android.widget.ScrollView(this);
+        drawerScroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         drawerScroll.setFillViewport(true);
         drawerContent = new LinearLayout(this);
+        drawerContent.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         drawerContent.setOrientation(LinearLayout.VERTICAL);
         drawerContent.setPadding(dp(14), dp(18), dp(10), dp(20));
         drawerContent.setBackgroundColor(Color.rgb(17, 27, 45));
@@ -434,12 +436,14 @@ public class EditorActivity extends Activity {
             LinearLayout rowParent = parent;
             if (folder) {
                 folderNode = new LinearLayout(this);
+                folderNode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
                 folderNode.setOrientation(LinearLayout.VERTICAL);
                 parent.addView(folderNode, new LinearLayout.LayoutParams(-1, -2));
                 rowParent = folderNode;
             }
 
             LinearLayout row = new LinearLayout(this);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(8), dp(9), dp(6), dp(9));
@@ -452,6 +456,8 @@ public class EditorActivity extends Activity {
                 : fileIcon(child);
             TextView name = label(icon + "  " + child.getName(), 13,
                 folder ? Color.rgb(191, 219, 254) : Color.rgb(226, 232, 240), folder);
+            name.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            name.setTextDirection(View.TEXT_DIRECTION_LTR);
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
@@ -501,7 +507,9 @@ public class EditorActivity extends Activity {
 
             if (expanded && folderNode != null) {
                 LinearLayout childContainer = new LinearLayout(this);
+                childContainer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
                 childContainer.setOrientation(LinearLayout.VERTICAL);
+                // Project-tree indentation is physical left-to-right, independent of device locale.
                 childContainer.setPadding(dp(20), 0, 0, 0);
                 folderNode.addView(childContainer, new LinearLayout.LayoutParams(-1, -2));
                 addTreeEntries(child, childContainer, depth + 1);
