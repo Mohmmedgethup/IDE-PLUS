@@ -463,7 +463,7 @@ public class EditorActivity extends Activity {
     }
 
     private void addProjectShortcut(File project) {
-        boolean selected = project.getCanonicalFile().equals(projectRoot);
+        boolean selected = project.getAbsoluteFile().equals(projectRoot.getAbsoluteFile());
         TextView item = label((selected ? "●  " : "▸  ") + project.getName(), 12,
             selected ? Color.WHITE : Color.rgb(191, 219, 254), selected);
         item.setSingleLine(true);
