@@ -238,6 +238,14 @@ public class ProjectActivity extends Activity {
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <bool name=\"is_feature_enabled\">true</bool>\n</resources>\n");
         write(root, "app/src/main/res/values/plurals.xml",
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <plurals name=\"item_count\"><item quantity=\"one\">%d item</item><item quantity=\"other\">%d items</item></plurals>\n</resources>\n");
+        write(root, "app/src/main/res/values/themes.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.MyApp\" parent=\"android:style/Theme.Material.Light.NoActionBar\" />\n</resources>\n");
+        write(root, "app/src/main/res/values/attrs.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <declare-styleable name=\"CustomView\"><attr name=\"titleText\" format=\"string\" /></declare-styleable>\n</resources>\n");
+        write(root, "app/src/main/res/values/ids.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <item name=\"view_title\" type=\"id\" />\n</resources>\n");
+        write(root, "app/src/main/res/values/fractions.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <fraction name=\"half\">50%</fraction>\n</resources>\n");
         File assets = new File(root, "app/src/main/assets");
         mkdir(new File(assets, "documents"));
         mkdir(new File(assets, "demo"));
