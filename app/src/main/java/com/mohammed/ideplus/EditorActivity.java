@@ -49,6 +49,7 @@ public class EditorActivity extends Activity {
     private TextView undoButton;
     private TextView redoButton;
     private File projectRoot;
+    private File selectedTreeItem;
     private final ArrayList<File> openFiles = new ArrayList<>();
     private final Map<String, String> buffers = new HashMap<>();
     private final Set<String> expandedDirectories = new HashSet<>();
@@ -414,6 +415,7 @@ public class EditorActivity extends Activity {
             row.addView(name, new LinearLayout.LayoutParams(-1, -2));
             parent.addView(row);
             row.setOnClickListener(v -> {
+                selectedTreeItem = child;
                 if (child.isDirectory()) {
                     Object tag = row.getTag();
                     if (tag instanceof LinearLayout) {
@@ -443,6 +445,7 @@ public class EditorActivity extends Activity {
                 addTreeEntries(child, nested, depth + 1);
             }
             row.setOnLongClickListener(v -> {
+                selectedTreeItem = child;
                 if (pendingTransfer != null) {
                     startFileDrag(row);
                 } else showFileActions(child);
@@ -484,7 +487,7 @@ public class EditorActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle(target.getName())
             .setItems(options, (dialog, which) -> {
                 switch (which) {
-                    case 0: showNewComponentDialog(target.isDirectory() ? target : target.getParentFile()); break;
+                    case 0: selectedTreeItem = target; showNewComponentDialog(target.isDirectory() ? target : target.getParentFile()); break;
                     case 1: renameFile(target); break;
                     case 2: duplicateFile(target); break;
                     case 3: pendingTransfer = target; pendingMove = false; showDrawer();
@@ -683,19 +686,32 @@ public class EditorActivity extends Activity {
     }
 
     private void showNewComponentDialog(File directory) {
-        final String[] types={"folder","class","interface","enum","generic class","activity","xml","kotlin","txt","json"};
-        new android.app.AlertDialog.Builder(this).setTitle("New component")
-            .setItems(types,(d,which)->{
-                if ("folder".equals(types[which])) promptFolderName(directory);
-                else promptComponent(directory,types[which]);
-            }).setNegativeButton("Cancel",null).show();
+        final File target = directory != null && directory.isDirectory() ? directory : projectRoot;
+        final String[] types = {"folder", "class", "interface", "enum", "generic class",
+            "activity", "xml layout", "resource files", "kotlin", "txt", "json"};
+        new android.app.AlertDialog.Builder(this).setTitle("New component in " + relativePath(target))
+            .setItems(types, (d, which) -> {
+                String type = types[which];
+                if ("folder".equals(type)) promptFolderName(target);
+                else if ("resource files".equals(type)) showResourceDialog(target);
+                else if ("xml layout".equals(type)) promptComponent(target, "xml");
+                else promptComponent(target, type);
+            }).setNegativeButton("Cancel", null).show();
+    }
+
+    private String relativePath(File file) {
+        try {
+            String root = projectRoot.getCanonicalPath();
+            String path = file.getCanonicalPath();
+            return path.equals(root) ? "/" : path.substring(root.length()).replace(File.separatorChar, '/');
+        } catch (Exception e) { return file.getName(); }
     }
 
     private void promptFolderName(File directory) {
         EditText name = new EditText(this);
         name.setSingleLine(true);
         name.setHint("Folder name");
-        new android.app.AlertDialog.Builder(this).setTitle("New folder").setView(name)
+        new android.app.AlertDialog.Builder(this).setTitle("New folder in " + relativePath(directory)).setView(name)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create", (dialog, which) -> {
                 String value = name.getText().toString().trim();
@@ -710,64 +726,251 @@ public class EditorActivity extends Activity {
                     return;
                 }
                 if (folder.mkdirs()) {
+                    selectedTreeItem = folder;
                     Toast.makeText(this, "Folder created.", Toast.LENGTH_SHORT).show();
                     showDrawer();
                 } else Toast.makeText(this, "Could not create folder.", Toast.LENGTH_LONG).show();
             }).show();
     }
 
-    private void promptComponent(File directory,String type) {
-        LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(8),dp(18),dp(4));
-        EditText name=new EditText(this); name.setSingleLine(true); name.setHint(type.equals("xml")?"layout_name":"ComponentName"); form.addView(name);
-        android.widget.Spinner access=new android.widget.Spinner(this);
-        String[] accessValues={"public","package-private"};
-        access.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,accessValues));
-        if(type.equals("xml")||type.equals("txt")||type.equals("json")||type.equals("kotlin")) access.setVisibility(View.GONE);
+    private void promptComponent(File directory, String type) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), dp(4));
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("xml".equals(type) ? "layout_name" : "ComponentName");
+        form.addView(name);
+        android.widget.Spinner access = new android.widget.Spinner(this);
+        String[] accessValues = {"public", "protected", "private", "package-private"};
+        access.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, accessValues));
+        if ("xml".equals(type) || "txt".equals(type) || "json".equals(type) || "kotlin".equals(type))
+            access.setVisibility(View.GONE);
         form.addView(access);
-        android.widget.CheckBox main=new android.widget.CheckBox(this); main.setText("Create with main() method"); main.setTextColor(Color.WHITE);
-        main.setVisibility(type.equals("class")||type.equals("generic class")?View.VISIBLE:View.GONE); form.addView(main);
-        android.widget.CheckBox onCreate=new android.widget.CheckBox(this); onCreate.setText("Activity includes onCreate()"); onCreate.setTextColor(Color.WHITE);
-        onCreate.setChecked(true); onCreate.setVisibility(type.equals("activity")?View.VISIBLE:View.GONE); form.addView(onCreate);
-        new android.app.AlertDialog.Builder(this).setTitle("Create "+type).setView(form)
-            .setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->createComponent(directory,type,name.getText().toString().trim(),accessValues[access.getSelectedItemPosition()],main.isChecked(),onCreate.isChecked())).show();
+        android.widget.CheckBox main = new android.widget.CheckBox(this);
+        main.setText("Create with main() method");
+        main.setTextColor(Color.WHITE);
+        main.setVisibility("class".equals(type) || "generic class".equals(type) ? View.VISIBLE : View.GONE);
+        form.addView(main);
+        android.widget.CheckBox onCreate = new android.widget.CheckBox(this);
+        onCreate.setText("Activity includes onCreate()");
+        onCreate.setTextColor(Color.WHITE);
+        onCreate.setChecked(true);
+        onCreate.setVisibility("activity".equals(type) ? View.VISIBLE : View.GONE);
+        form.addView(onCreate);
+        new android.app.AlertDialog.Builder(this).setTitle("Create " + type + " in " + relativePath(directory))
+            .setView(form).setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (d, w) -> createComponent(directory, type,
+                name.getText().toString().trim(), accessValues[access.getSelectedItemPosition()],
+                main.isChecked(), onCreate.isChecked())).show();
     }
 
-    private void createComponent(File directory,String type,String name,String access,boolean withMain,boolean withOnCreate) {
-        boolean sourceType=type.equals("class")||type.equals("interface")||type.equals("enum")||type.equals("generic class")||type.equals("activity")||type.equals("kotlin");
-        if(name.isEmpty() || (sourceType && !name.matches("[A-Za-z_][A-Za-z0-9_]*")) || (!sourceType && !name.matches("[A-Za-z0-9_.-]+"))) {
-            Toast.makeText(this,"Enter a valid component name.",Toast.LENGTH_LONG).show(); return;
+    private void showResourceDialog(File selectedDirectory) {
+        final String[] options = {
+            "strings.xml — Text resources", "dimens.xml — Dimensions",
+            "colors.xml — Colors", "styles.xml — Styles",
+            "themes.xml — Themes", "drawable — Shape / vector XML",
+            "Audio file — Import to res/raw", "Video file — Import to res/raw",
+            "Create all standard resource folders", "Create assets/documents and assets/demo"
+        };
+        new android.app.AlertDialog.Builder(this).setTitle("Android resources")
+            .setItems(options, (dialog, which) -> {
+                try {
+                    File res = findProjectFolder("src/main/res");
+                    if (res == null) {
+                        res = new File(projectRoot, "app/src/main/res");
+                        if (!res.mkdirs() && !res.isDirectory()) throw new IOException("Cannot create res folder.");
+                    }
+                    if (which >= 6 && which <= 7) {
+                        File raw = new File(res, "raw");
+                        if (!raw.exists() && !raw.mkdirs()) throw new IOException("Cannot create res/raw.");
+                        chooseImportTarget(raw);
+                        return;
+                    }
+                    if (which == 8) {
+                        createStandardResourceFolders(res);
+                        Toast.makeText(this, "Standard Android resource folders created.", Toast.LENGTH_SHORT).show();
+                        showDrawer();
+                        return;
+                    }
+                    if (which == 9) {
+                        File assets = new File(projectRoot, "app/src/main/assets");
+                        File docs = new File(assets, "documents");
+                        File demo = new File(assets, "demo");
+                        if (!docs.exists() && !docs.mkdirs()) throw new IOException("Cannot create documents folder.");
+                        if (!demo.exists() && !demo.mkdirs()) throw new IOException("Cannot create demo folder.");
+                        showDrawer();
+                        Toast.makeText(this, "assets/documents and assets/demo created.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String folder = which == 5 ? "drawable" : "values";
+                    File destination = new File(res, folder);
+                    if (!destination.exists() && !destination.mkdirs()) throw new IOException("Cannot create " + folder + ".");
+                    String fileName;
+                    String content;
+                    if (which == 0) {
+                        fileName = "strings.xml";
+                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">My App</string>\n</resources>\n";
+                    } else if (which == 1) {
+                        fileName = "dimens.xml";
+                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <dimen name=\"spacing_small\">8dp</dimen>\n    <dimen name=\"spacing_medium\">16dp</dimen>\n    <dimen name=\"spacing_large\">24dp</dimen>\n</resources>\n";
+                    } else if (which == 2) {
+                        fileName = "colors.xml";
+                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"color_primary\">#3F51B5</color>\n    <color name=\"color_accent\">#FF4081</color>\n</resources>\n";
+                    } else if (which == 3) {
+                        fileName = "styles.xml";
+                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"AppTheme\" parent=\"android:style/Theme.Material.Light.NoActionBar\" />\n</resources>\n";
+                    } else if (which == 4) {
+                        fileName = "themes.xml";
+                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.MyApp\" parent=\"android:style/Theme.Material.Light.NoActionBar\" />\n</resources>\n";
+                    } else {
+                        fileName = "background_shape.xml";
+                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\" android:shape=\"rectangle\">\n    <corners android:radius=\"12dp\" />\n    <solid android:color=\"#3F51B5\" />\n</shape>\n";
+                    }
+                    File output = new File(destination, fileName);
+                    if (output.exists()) throw new IOException(fileName + " already exists.");
+                    writeTextFile(output, content);
+                    openInTab(output);
+                    showDrawer();
+                    Toast.makeText(this, "Created " + relativePath(output), Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    Toast.makeText(this, "Resource creation failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+
+    private void createStandardResourceFolders(File res) throws IOException {
+        String[] folders = {
+            "anim", "animator", "color", "drawable", "drawable-ldpi", "drawable-mdpi",
+            "drawable-hdpi", "drawable-xhdpi", "drawable-xxhdpi", "drawable-xxxhdpi",
+            "font", "layout", "layout-land", "menu", "mipmap-ldpi", "mipmap-mdpi",
+            "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi",
+            "navigation", "raw", "values", "values-land", "values-night", "xml"
+        };
+        for (String folder : folders) {
+            File dir = new File(res, folder);
+            if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create " + folder);
         }
-        File base=directory;
-        String ext;
-        boolean kotlin=type.equals("kotlin");
-        String pkg=readPackageFromProject();
-        if(type.equals("xml")) base=findProjectFolder("res/layout");
-        else if(type.equals("txt") || type.equals("json")) { /* keep selected directory */ }
-        else {
-            File sourceRoot = kotlin ? findProjectFolder("src/main/kotlin") : null;
-            if(sourceRoot==null) sourceRoot=findProjectFolder("src/main/java");
-            if(sourceRoot==null) sourceRoot=directory;
-            base=new File(sourceRoot,pkg.replace(".",File.separator));
+    }
+
+    private void writeTextFile(File file, String content) throws IOException {
+        FileOutputStream out = new FileOutputStream(file);
+        try { out.write(content.getBytes(StandardCharsets.UTF_8)); }
+        finally { out.close(); }
+    }
+
+    private File findMainActivityDirectory() {
+        File[] roots = {
+            new File(projectRoot, "app/src/main/java"),
+            new File(projectRoot, "app/src/main/kotlin")
+        };
+        for (File root : roots) {
+            File found = findNamedFile(root, "MainActivity.java");
+            if (found == null) found = findNamedFile(root, "MainActivity.kt");
+            if (found != null) return found.getParentFile();
         }
-        if(base==null) base=directory;
-        if(!base.exists() && !base.mkdirs()) {
-            Toast.makeText(this,"Cannot create destination folder.",Toast.LENGTH_LONG).show(); return;
+        return null;
+    }
+
+    private File findNamedFile(File directory, String name) {
+        if (directory == null || !directory.isDirectory()) return null;
+        File[] children = directory.listFiles();
+        if (children == null) return null;
+        for (File child : children) {
+            if (child.isFile() && child.getName().equals(name)) return child;
+            if (child.isDirectory()) {
+                File found = findNamedFile(child, name);
+                if (found != null) return found;
+            }
         }
-        File dest=new File(base,name+(type.equals("xml")?".xml":type.equals("txt")?".txt":type.equals("json")?".json":kotlin?".kt":".java"));
-        if(dest.exists()) { Toast.makeText(this,"Component already exists.",Toast.LENGTH_SHORT).show(); return; }
-        String modifier="package-private".equals(access)?"":access+" ";
-        String source="";
-        if(type.equals("xml")) source="<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n</LinearLayout>\n";
-        else if(type.equals("txt")) source="";
-        else if(type.equals("json")) source="{\n  \"name\": \""+name+"\"\n}\n";
-        else if(kotlin) source="package "+pkg+"\n\nclass "+name+" {\n}\n";
-        else if(type.equals("interface")) source="package "+pkg+";\n\n"+modifier+"interface "+name+" {\n}\n";
-        else if(type.equals("enum")) source="package "+pkg+";\n\n"+modifier+"enum "+name+" {\n    ;\n}\n";
-        else if(type.equals("activity")) source="package "+pkg+";\n\n"+modifier+"class "+name+" extends android.app.Activity {\n"+(withOnCreate?"    @Override\n    protected void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n    }\n":"")+"}\n";
-        else source="package "+pkg+";\n\n"+modifier+"class "+name+(type.equals("generic class")?"<T>":"")+" {\n"+(withMain?"    public static void main(String[] args) {\n    }\n":"")+"}\n";
-        try { FileOutputStream out=new FileOutputStream(dest); try{out.write(source.getBytes(StandardCharsets.UTF_8));}finally{out.close();}
-            openInTab(dest); showDrawer(); Toast.makeText(this,"Created "+dest.getName(),Toast.LENGTH_SHORT).show();
-        } catch(Exception e){Toast.makeText(this,"Create failed: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+        return null;
+    }
+
+    private void createComponent(File directory, String type, String name, String access,
+                                boolean withMain, boolean withOnCreate) {
+        boolean sourceType = "class".equals(type) || "interface".equals(type) ||
+            "enum".equals(type) || "generic class".equals(type) || "activity".equals(type) ||
+            "kotlin".equals(type);
+        if (name.isEmpty() ||
+            (sourceType && !name.matches("[A-Za-z_][A-Za-z0-9_]*")) ||
+            (!sourceType && !name.matches("[A-Za-z0-9_.-]+"))) {
+            Toast.makeText(this, "Enter a valid component name.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        boolean kotlin = "kotlin".equals(type);
+        String pkg = readPackageFromProject();
+        File base = directory;
+        if ("xml".equals(type)) {
+            base = findProjectFolder("src/main/res/layout");
+            if (base == null) base = new File(projectRoot, "app/src/main/res/layout");
+        } else if (kotlin) {
+            File sourceRoot = new File(projectRoot, "app/src/main/kotlin");
+            if (!sourceRoot.exists()) sourceRoot = new File(projectRoot, "app/src/main/java");
+            base = sourceRoot;
+        } else if (sourceType) {
+            base = findMainActivityDirectory();
+            if (base == null) {
+                Toast.makeText(this, "MainActivity source folder was not found. Create MainActivity first.", Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
+
+        if (base == null) base = directory != null ? directory : projectRoot;
+        try {
+            String rootPath = projectRoot.getCanonicalPath();
+            String basePath = base.getCanonicalPath();
+            if (!basePath.equals(rootPath) && !basePath.startsWith(rootPath + File.separator))
+                throw new IOException("Destination is outside the project.");
+        } catch (Exception e) {
+            Toast.makeText(this, "Invalid destination: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!base.exists() && !base.mkdirs()) {
+            Toast.makeText(this, "Cannot create destination folder.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String extension = "xml".equals(type) ? ".xml" : "txt".equals(type) ? ".txt" :
+            "json".equals(type) ? ".json" : kotlin ? ".kt" : ".java";
+        File dest = new File(base, name + extension);
+        if (dest.exists()) {
+            Toast.makeText(this, "Component already exists in " + relativePath(base) + ".", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String typeModifier = "public".equals(access) ? "public " : "";
+        String memberModifier = ("protected".equals(access) || "private".equals(access)) ? access + " " : "";
+        String source;
+        if ("xml".equals(type)) {
+            source = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n</LinearLayout>\n";
+        } else if ("txt".equals(type)) {
+            source = "";
+        } else if ("json".equals(type)) {
+            source = "{\n  \"name\": \"" + name + "\"\n}\n";
+        } else if (kotlin) {
+            source = "package " + pkg + "\n\nclass " + name + " {\n}\n";
+        } else if ("interface".equals(type)) {
+            source = typeModifier + "interface " + name + " {\n}\n";
+        } else if ("enum".equals(type)) {
+            source = typeModifier + "enum " + name + " {\n    ;\n}\n";
+        } else if ("activity".equals(type)) {
+            source = typeModifier + "class " + name + " extends android.app.Activity {\n" +
+                (withOnCreate ? "    @Override\n    protected void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n    }\n" : "") +
+                "}\n";
+        } else {
+            source = typeModifier + "class " + name + ("generic class".equals(type) ? "<T>" : "") + " {\n" +
+                (memberModifier.isEmpty() ? "" : "    " + memberModifier + name + "() {\n    }\n") +
+                (withMain ? "    public static void main(String[] args) {\n    }\n" : "") + "}\n";
+        }
+        try {
+            writeTextFile(dest, source);
+            selectedTreeItem = dest;
+            openInTab(dest);
+            showDrawer();
+            Toast.makeText(this, "Created " + relativePath(dest), Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Create failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private File findProjectFolder(String suffix) {
