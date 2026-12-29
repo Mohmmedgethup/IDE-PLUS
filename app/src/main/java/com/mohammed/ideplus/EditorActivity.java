@@ -872,11 +872,11 @@ public class EditorActivity extends Activity {
                             break;
                         case 10:
                             fileName = "ids.xml";
-                            content = "<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?>\\n<resources>\\n    <item name=\\\"view_title\\\" type=\\\"id\\\" />\\n    <item name=\\\"view_action\\\" type=\\\"id\\\" />\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <item name=\"view_title\" type=\"id\" />\n    <item name=\"view_action\" type=\"id\" />\n</resources>\n";
                             break;
                         case 11:
                             fileName = "fractions.xml";
-                            content = "<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?>\\n<resources>\\n    <fraction name=\\\"half\\\" format=\\\"%\\\">50%</fraction>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <fraction name=\"half\">50%</fraction>\n</resources>\n";
                             break;
                         case 12:
                             fileName = "background_shape.xml";
