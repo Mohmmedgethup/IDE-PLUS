@@ -235,7 +235,7 @@ public class EditorActivity extends Activity {
                 boolean wordEnding = selected.length() > 0 &&
                     (Character.isLetterOrDigit(selected.charAt(selected.length() - 1)) ||
                      selected.charAt(selected.length() - 1) == '_' ||
-                     selected.charAt(selected.length() - 1) == '$');
+                     selected.charAt(selected.length() - 1) == ':');
                 if (wordEnding && (afterWord >= editable.length() ||
                     !Character.isWhitespace(editable.charAt(afterWord)))) {
                     editable.insert(afterWord, " ");
