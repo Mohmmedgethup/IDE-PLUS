@@ -917,7 +917,7 @@ public class EditorActivity extends Activity {
         } else if (kotlin) {
             File sourceRoot = new File(projectRoot, "app/src/main/kotlin");
             if (!sourceRoot.exists()) sourceRoot = new File(projectRoot, "app/src/main/java");
-            base = sourceRoot;
+            base = new File(sourceRoot, pkg.replace(".", File.separator));
         } else if (sourceType) {
             base = findMainActivityDirectory();
             if (base == null) {
