@@ -785,7 +785,7 @@ public class EditorActivity extends Activity {
                         key.startsWith(target.getAbsolutePath()+File.separator)) removeKeys.add(key);
                     for (String key : removeKeys) buffers.remove(key);
                     if(activeIndex>=openFiles.size()) activeIndex=openFiles.size()-1;
-                    renderTabs(); if(activeFile()!=null) loadActiveFile(); else { codeEditor.setText(""); filenameLabel.setText("No file"); }
+                    renderTabs(); if(activeFile()!=null) loadActiveFile(); else { codeEditor.setText(""); filenameLabel.setText("No file"); if (filePathLabel != null) filePathLabel.setText(""); }
                     showDrawer();
                 } catch(Exception e) { Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
             }).show();
