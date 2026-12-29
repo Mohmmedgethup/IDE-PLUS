@@ -419,15 +419,25 @@ public class EditorActivity extends Activity {
             return a.getName().compareToIgnoreCase(b.getName());
         });
 
-        // Each expanded folder owns a real child container. This preserves the
-        // parent/child hierarchy in the View tree instead of simulating it with
-        // indentation in one flattened list.
         for (File child : children) {
             if (child.getName().equals(".ideplus-project") || child.getName().equals(".git")) continue;
 
             boolean folder = child.isDirectory();
             String childKey = treePathKey(child);
             boolean expanded = folder && expandedDirectories.contains(childKey);
+
+            // A folder is one visual tree node: its row and its children share
+            // this vertical container. Files remain direct children of the
+            // current folder node. This prevents child rows from becoming
+            // siblings of unrelated files in the outer project list.
+            LinearLayout folderNode = null;
+            LinearLayout rowParent = parent;
+            if (folder) {
+                folderNode = new LinearLayout(this);
+                folderNode.setOrientation(LinearLayout.VERTICAL);
+                parent.addView(folderNode, new LinearLayout.LayoutParams(-1, -2));
+                rowParent = folderNode;
+            }
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -445,7 +455,7 @@ public class EditorActivity extends Activity {
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-            parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            rowParent.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
             row.setOnClickListener(v -> {
                 selectedTreeItem = child;
@@ -489,11 +499,11 @@ public class EditorActivity extends Activity {
                 return true;
             });
 
-            if (expanded) {
+            if (expanded && folderNode != null) {
                 LinearLayout childContainer = new LinearLayout(this);
                 childContainer.setOrientation(LinearLayout.VERTICAL);
                 childContainer.setPadding(dp(20), 0, 0, 0);
-                parent.addView(childContainer, new LinearLayout.LayoutParams(-1, -2));
+                folderNode.addView(childContainer, new LinearLayout.LayoutParams(-1, -2));
                 addTreeEntries(child, childContainer, depth + 1);
             }
         }
