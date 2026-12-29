@@ -742,11 +742,7 @@ public class EditorActivity extends Activity {
                 if ("folder".equals(type)) promptFolderName(target);
                 else if ("resource files".equals(type)) showResourceDialog(target);
                 else if ("xml layout".equals(type)) promptComponent(target, "xml");
-                else {
-                    File componentTarget = isSourceComponent(type)
-                        ? resolveSourceDirectory(target) : target;
-                    promptComponent(componentTarget, type);
-                }
+                else promptComponent(target, type);
             }).setNegativeButton("Cancel", null).show();
     }
 
@@ -1067,9 +1063,9 @@ public class EditorActivity extends Activity {
         }
 
         boolean kotlin = "kotlin".equals(type);
-        // A selection of the source root means "use the app's main package".
-        // Selections of package subfolders remain unchanged.
-        File base = sourceType ? resolveSourceDirectory(directory) : directory;
+        // Always respect the exact directory selected in the project tree.
+        // The Java/Kotlin source root is a valid destination in its own right.
+        File base = directory;
         if (base != null && base.isFile()) base = base.getParentFile();
         if (base == null && selectedTreeItem != null) {
             base = selectedTreeItem.isDirectory() ? selectedTreeItem : selectedTreeItem.getParentFile();
