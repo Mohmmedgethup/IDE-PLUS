@@ -408,7 +408,7 @@ public class EditorActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(5 + depth * 12), dp(8), dp(5), dp(8));
-            row.setBackgroundColor(Color.TRANSPARENT);
+            row.setBackgroundColor(child.equals(selectedTreeItem) ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
             String icon = child.isDirectory() ? "📁" : fileIcon(child);
             TextView name = label(icon + "  " + child.getName(), 13,
                 child.isDirectory() ? Color.rgb(191,219,254) : Color.rgb(226,232,240), false);
@@ -530,10 +530,20 @@ public class EditorActivity extends Activity {
                 }
             } else copyRecursively(source, dest);
             pendingTransfer = null;
+            selectedTreeItem = dest;
+            expandTreeAncestors(destination);
             Toast.makeText(this, pendingMove ? "Moved" : "Copied", Toast.LENGTH_SHORT).show();
             showDrawer();
         } catch (Exception e) {
             Toast.makeText(this, "Transfer failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void expandTreeAncestors(File directory) {
+        File current = directory;
+        while (current != null && !current.equals(projectRoot)) {
+            if (current.isDirectory()) expandedDirectories.add(current.getAbsolutePath());
+            current = current.getParentFile();
         }
     }
 
