@@ -203,9 +203,19 @@ public class GradleManagerActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(20), dp(22), dp(20), dp(26));
         scroll.addView(page);
-        TextView back = text("‹  IDE PLUS", 15, blue, true);
-        page.addView(back);
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView back = text("‹", 30, white, true);
+        back.setGravity(android.view.Gravity.CENTER);
+        back.setBackground(round(surface, dp(24)));
+        page.addView(topBar, params(-1, dp(48)));
+        topBar.addView(back, params(dp(46), dp(46)));
         back.setOnClickListener(v -> finish());
+        TextView brand = text("IDE PLUS", 14, blue, true);
+        LinearLayout.LayoutParams brandParams = params(-2, -2);
+        brandParams.leftMargin = dp(12);
+        topBar.addView(brand, brandParams);
         TextView heading = text(title, 25, white, true);
         LinearLayout.LayoutParams hp = params(-1, -2);
         hp.topMargin = dp(24);
@@ -277,6 +287,7 @@ public class GradleManagerActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radius);
+        d.setStroke(dp(1), Color.rgb(38, 54, 79));
         return d;
     }
 
