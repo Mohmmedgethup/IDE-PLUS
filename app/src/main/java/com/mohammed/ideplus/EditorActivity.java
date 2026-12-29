@@ -950,6 +950,7 @@ public class EditorActivity extends Activity {
 
         String typeModifier = "public".equals(access) ? "public " : "";
         String memberModifier = ("protected".equals(access) || "private".equals(access)) ? access + " " : "";
+        String packageLine = "package " + pkg + ";\n\n";
         String source;
         if ("xml".equals(type)) {
             source = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n</LinearLayout>\n";
@@ -960,15 +961,18 @@ public class EditorActivity extends Activity {
         } else if (kotlin) {
             source = "package " + pkg + "\n\nclass " + name + " {\n}\n";
         } else if ("interface".equals(type)) {
-            source = typeModifier + "interface " + name + " {\n}\n";
+            source = packageLine + typeModifier + "interface " + name + " {\n}\n";
         } else if ("enum".equals(type)) {
-            source = typeModifier + "enum " + name + " {\n    ;\n}\n";
+            source = packageLine + typeModifier + "enum " + name + " {\n    ;\n" +
+                ("private".equals(access) || "protected".equals(access) ? "    private " + name + "() { }\n" : "") +
+                "}\n";
         } else if ("activity".equals(type)) {
-            source = typeModifier + "class " + name + " extends android.app.Activity {\n" +
+            source = packageLine + typeModifier + "class " + name + " extends android.app.Activity {\n" +
+                (memberModifier.isEmpty() ? "" : "    " + memberModifier + name + "() { }\n") +
                 (withOnCreate ? "    @Override\n    protected void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n    }\n" : "") +
                 "}\n";
         } else {
-            source = typeModifier + "class " + name + ("generic class".equals(type) ? "<T>" : "") + " {\n" +
+            source = packageLine + typeModifier + "class " + name + ("generic class".equals(type) ? "<T>" : "") + " {\n" +
                 (memberModifier.isEmpty() ? "" : "    " + memberModifier + name + "() {\n    }\n") +
                 (withMain ? "    public static void main(String[] args) {\n    }\n" : "") + "}\n";
         }
