@@ -87,6 +87,11 @@ public class EditorActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        refreshProjectTreeIfVisible();
+    }
+
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
@@ -387,6 +392,12 @@ public class EditorActivity extends Activity {
             drawer.setTranslationX(0f);
             drawerScrim.setAlpha(1f);
         }
+    }
+
+    private void refreshProjectTreeIfVisible() {
+        if (drawerContent == null) return;
+        android.view.View drawer = (android.view.View) drawerContent.getTag();
+        if (drawer != null && drawer.getVisibility() == View.VISIBLE) showDrawer();
     }
 
     private void hideDrawer() {
@@ -1727,6 +1738,7 @@ public class EditorActivity extends Activity {
             FileOutputStream out = new FileOutputStream(file, false);
             try { out.write(buffers.get(file.getAbsolutePath()).getBytes(StandardCharsets.UTF_8)); }
             finally { out.close(); }
+            refreshProjectTreeIfVisible();
             Toast.makeText(this, "Saved " + file.getName(), Toast.LENGTH_SHORT).show();
         } catch (IOException e) {
             Toast.makeText(this, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
