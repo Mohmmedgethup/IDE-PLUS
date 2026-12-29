@@ -490,7 +490,8 @@ public class EditorActivity extends Activity {
     }
 
     private void removeExpandedDirectoryAndDescendants(File directory) {
-        String directoryKey = treePathKey(directory);\n        String prefix = directoryKey + File.separator;
+        String directoryKey = treePathKey(directory);
+        String prefix = directoryKey + File.separator;
         java.util.Iterator<String> iterator = expandedDirectories.iterator();
         while (iterator.hasNext()) {
             String path = iterator.next();
