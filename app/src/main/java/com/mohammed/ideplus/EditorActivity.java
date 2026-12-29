@@ -482,7 +482,10 @@ public class EditorActivity extends Activity {
     private TextView drawerAddButton() {
         TextView button = label("+", 23, Color.WHITE, true);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(roundRect(Color.rgb(37, 99, 235), dp(9)));
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(Color.rgb(37, 99, 235));
+        background.setCornerRadius(dp(9));
+        button.setBackground(background);
         button.setFocusable(true);
         return button;
     }
