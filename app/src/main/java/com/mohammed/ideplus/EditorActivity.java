@@ -407,7 +407,7 @@ public class EditorActivity extends Activity {
             if (child.getName().equals(".ideplus-project") || child.getName().equals(".git")) continue;
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(5 + depth * 12), dp(8), dp(5), dp(8));
+            row.setPadding(dp(8 + depth * 18), dp(9), dp(6), dp(9));
             row.setBackgroundColor(child.equals(selectedTreeItem) ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
             String icon = child.isDirectory() ? "📁" : fileIcon(child);
             TextView name = label(icon + "  " + child.getName(), 13,
@@ -777,69 +777,113 @@ public class EditorActivity extends Activity {
 
     private void showResourceDialog(File selectedDirectory) {
         final String[] options = {
-            "strings.xml — Text resources", "dimens.xml — Dimensions",
-            "colors.xml — Colors", "styles.xml — Styles",
-            "themes.xml — Themes", "drawable — Shape / vector XML",
+            "strings.xml — Text resources", "colors.xml — Colors",
+            "dimens.xml — Dimensions", "styles.xml — Styles",
+            "themes.xml — Themes", "arrays.xml — String / integer arrays",
+            "integers.xml — Integer values", "bools.xml — Boolean values",
+            "plurals.xml — Plural resources", "attrs.xml — Custom attributes",
+            "drawable shape XML", "drawable selector XML", "drawable vector XML",
             "Audio file — Import to res/raw", "Video file — Import to res/raw",
             "Create all standard resource folders", "Create assets/documents and assets/demo"
         };
         new android.app.AlertDialog.Builder(this).setTitle("Android resources")
             .setItems(options, (dialog, which) -> {
                 try {
-                    File res = findProjectFolder("src/main/res");
-                    if (res == null) {
-                        res = new File(projectRoot, "app/src/main/res");
-                        if (!res.mkdirs() && !res.isDirectory()) throw new IOException("Cannot create res folder.");
-                    }
-                    if (which >= 6 && which <= 7) {
+                    File res = getMainResDirectory();
+                    if (res == null) res = new File(projectRoot, "app/src/main/res");
+                    if (!res.exists() && !res.mkdirs()) throw new IOException("Cannot create res folder.");
+
+                    if (which == 13 || which == 14) {
                         File raw = new File(res, "raw");
                         if (!raw.exists() && !raw.mkdirs()) throw new IOException("Cannot create res/raw.");
                         chooseImportTarget(raw);
                         return;
                     }
-                    if (which == 8) {
+                    if (which == 15) {
                         createStandardResourceFolders(res);
+                        selectedTreeItem = res;
+                        expandTreeAncestors(res);
                         Toast.makeText(this, "Standard Android resource folders created.", Toast.LENGTH_SHORT).show();
                         showDrawer();
                         return;
                     }
-                    if (which == 9) {
+                    if (which == 16) {
                         File assets = new File(projectRoot, "app/src/main/assets");
                         File docs = new File(assets, "documents");
                         File demo = new File(assets, "demo");
                         if (!docs.exists() && !docs.mkdirs()) throw new IOException("Cannot create documents folder.");
                         if (!demo.exists() && !demo.mkdirs()) throw new IOException("Cannot create demo folder.");
+                        selectedTreeItem = demo;
+                        expandTreeAncestors(demo);
                         showDrawer();
-                        Toast.makeText(this, "assets/documents and assets/demo created.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Created app/src/main/assets/documents and demo.", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    String folder = which == 5 ? "drawable" : "values";
+
+                    String folder = which >= 10 && which <= 12 ? "drawable" : "values";
                     File destination = new File(res, folder);
                     if (!destination.exists() && !destination.mkdirs()) throw new IOException("Cannot create " + folder + ".");
                     String fileName;
                     String content;
-                    if (which == 0) {
-                        fileName = "strings.xml";
-                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">My App</string>\n</resources>\n";
-                    } else if (which == 1) {
-                        fileName = "dimens.xml";
-                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <dimen name=\"spacing_small\">8dp</dimen>\n    <dimen name=\"spacing_medium\">16dp</dimen>\n    <dimen name=\"spacing_large\">24dp</dimen>\n</resources>\n";
-                    } else if (which == 2) {
-                        fileName = "colors.xml";
-                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"color_primary\">#3F51B5</color>\n    <color name=\"color_accent\">#FF4081</color>\n</resources>\n";
-                    } else if (which == 3) {
-                        fileName = "styles.xml";
-                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"AppTheme\" parent=\"android:style/Theme.Material.Light.NoActionBar\" />\n</resources>\n";
-                    } else if (which == 4) {
-                        fileName = "themes.xml";
-                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.MyApp\" parent=\"android:style/Theme.Material.Light.NoActionBar\" />\n</resources>\n";
-                    } else {
-                        fileName = "background_shape.xml";
-                        content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\" android:shape=\"rectangle\">\n    <corners android:radius=\"12dp\" />\n    <solid android:color=\"#3F51B5\" />\n</shape>\n";
+                    switch (which) {
+                        case 0:
+                            fileName = "strings.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <string name=\\"app_name\\">My App</string>\\n    <string name=\\"hello_message\\">Hello world</string>\\n</resources>\\n";
+                            break;
+                        case 1:
+                            fileName = "colors.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <color name=\\"color_primary\\">#3F51B5</color>\\n    <color name=\\"color_primary_dark\\">#303F9F</color>\\n    <color name=\\"color_accent\\">#FF4081</color>\\n</resources>\\n";
+                            break;
+                        case 2:
+                            fileName = "dimens.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <dimen name=\\"spacing_small\\">8dp</dimen>\\n    <dimen name=\\"spacing_medium\\">16dp</dimen>\\n    <dimen name=\\"spacing_large\\">24dp</dimen>\\n    <dimen name=\\"text_size_body\\">16sp</dimen>\\n</resources>\\n";
+                            break;
+                        case 3:
+                            fileName = "styles.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <style name=\\"AppTheme\\">\\n        <item name=\\"android:fontFamily\\">sans</item>\\n    </style>\\n</resources>\\n";
+                            break;
+                        case 4:
+                            fileName = "themes.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <style name=\\"Theme.MyApp\\">\\n        <item name=\\"android:windowLightStatusBar\\">true</item>\\n    </style>\\n</resources>\\n";
+                            break;
+                        case 5:
+                            fileName = "arrays.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <string-array name=\\"example_items\\">\\n        <item>First</item>\\n        <item>Second</item>\\n    </string-array>\\n    <integer-array name=\\"example_numbers\\">\\n        <item>1</item>\\n        <item>2</item>\\n    </integer-array>\\n</resources>\\n";
+                            break;
+                        case 6:
+                            fileName = "integers.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <integer name=\\"animation_duration\\">300</integer>\\n</resources>\\n";
+                            break;
+                        case 7:
+                            fileName = "bools.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <bool name=\\"is_feature_enabled\\">true</bool>\\n</resources>\\n";
+                            break;
+                        case 8:
+                            fileName = "plurals.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <plurals name=\\"item_count\\">\\n        <item quantity=\\"one\\">%d item</item>\\n        <item quantity=\\"other\\">%d items</item>\\n    </plurals>\\n</resources>\\n";
+                            break;
+                        case 9:
+                            fileName = "attrs.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <declare-styleable name=\\"CustomView\\">\\n        <attr name=\\"titleText\\" format=\\"string\\" />\\n        <attr name=\\"titleColor\\" format=\\"color\\" />\\n    </declare-styleable>\\n</resources>\\n";
+                            break;
+                        case 10:
+                            fileName = "background_shape.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<shape xmlns:android=\\"http://schemas.android.com/apk/res/android\\" android:shape=\\"rectangle\\">\\n    <corners android:radius=\\"12dp\\" />\\n    <solid android:color=\\"#3F51B5\\" />\\n</shape>\\n";
+                            break;
+                        case 11:
+                            fileName = "button_selector.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<selector xmlns:android=\\"http://schemas.android.com/apk/res/android\\">\\n    <item android:state_pressed=\\"true\\" android:drawable=\\"@android:drawable/btn_default\\" />\\n    <item android:drawable=\\"@android:drawable/btn_default\\" />\\n</selector>\\n";
+                            break;
+                        default:
+                            fileName = "ic_sample.xml";
+                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<vector xmlns:android=\\"http://schemas.android.com/apk/res/android\\" android:width=\\"24dp\\" android:height=\\"24dp\\" android:viewportWidth=\\"24\\" android:viewportHeight=\\"24\\">\\n    <path android:fillColor=\\"#FF000000\\" android:pathData=\\"M12,2 L22,22 L2,22 Z\\" />\\n</vector>\\n";
+                            break;
                     }
                     File output = new File(destination, fileName);
                     if (output.exists()) throw new IOException(fileName + " already exists.");
                     writeTextFile(output, content);
+                    selectedTreeItem = output;
+                    expandTreeAncestors(destination);
                     openInTab(output);
                     showDrawer();
                     Toast.makeText(this, "Created " + relativePath(output), Toast.LENGTH_SHORT).show();
@@ -849,13 +893,23 @@ public class EditorActivity extends Activity {
             }).show();
     }
 
+    private File getMainResDirectory() {
+        File[] candidates = {
+            new File(projectRoot, "app/src/main/res"),
+            new File(projectRoot, "src/main/res")
+        };
+        for (File candidate : candidates) if (candidate.isDirectory()) return candidate;
+        return null;
+    }
+
     private void createStandardResourceFolders(File res) throws IOException {
         String[] folders = {
             "anim", "animator", "color", "drawable", "drawable-ldpi", "drawable-mdpi",
             "drawable-hdpi", "drawable-xhdpi", "drawable-xxhdpi", "drawable-xxxhdpi",
-            "font", "layout", "layout-land", "menu", "mipmap-ldpi", "mipmap-mdpi",
-            "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi",
-            "navigation", "raw", "values", "values-land", "values-night", "xml"
+            "font", "layout", "layout-land", "layout-port", "menu",
+            "mipmap-ldpi", "mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi",
+            "mipmap-xxhdpi", "mipmap-xxxhdpi", "navigation", "raw",
+            "values", "values-land", "values-night", "values-v21", "xml"
         };
         for (String folder : folders) {
             File dir = new File(res, folder);
@@ -912,11 +966,14 @@ public class EditorActivity extends Activity {
         String pkg = readPackageFromProject();
         File base = directory;
         if ("xml".equals(type)) {
-            base = findProjectFolder("src/main/res/layout");
-            if (base == null) base = new File(projectRoot, "app/src/main/res/layout");
+            base = getMainResDirectory();
+            if (base == null) base = new File(projectRoot, "app/src/main/res");
+            base = new File(base, "layout");
         } else if (kotlin) {
             File sourceRoot = new File(projectRoot, "app/src/main/kotlin");
-            if (!sourceRoot.exists()) sourceRoot = new File(projectRoot, "app/src/main/java");
+            if (!sourceRoot.isDirectory()) sourceRoot = new File(projectRoot, "src/main/kotlin");
+            if (!sourceRoot.isDirectory()) sourceRoot = new File(projectRoot, "app/src/main/java");
+            if (!sourceRoot.isDirectory()) sourceRoot = new File(projectRoot, "src/main/java");
             base = new File(sourceRoot, pkg.replace(".", File.separator));
         } else if (sourceType) {
             base = findMainActivityDirectory();
@@ -979,6 +1036,7 @@ public class EditorActivity extends Activity {
         try {
             writeTextFile(dest, source);
             selectedTreeItem = dest;
+            expandTreeAncestors(base);
             openInTab(dest);
             showDrawer();
             Toast.makeText(this, "Created " + relativePath(dest), Toast.LENGTH_SHORT).show();
