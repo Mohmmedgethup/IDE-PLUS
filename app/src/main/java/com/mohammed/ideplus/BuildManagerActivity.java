@@ -25,19 +25,21 @@ public class BuildManagerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(24,24,24,24);page.setBackgroundColor(Color.rgb(11,18,32));
-        ScrollView scroll=new ScrollView(this);scroll.addView(page);
-        TextView back=label("‹  IDE PLUS",15,Color.rgb(59,130,246),true);page.addView(back);back.setOnClickListener(v->finish());
-        page.addView(label("Build Manager",27,Color.WHITE,true));
+        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(20),dp(22),dp(20),dp(26));page.setBackgroundColor(Color.rgb(11,18,32));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(page);
+        LinearLayout topBar=new LinearLayout(this);topBar.setOrientation(LinearLayout.HORIZONTAL);topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);page.addView(topBar,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView back=label("‹",30,Color.WHITE,true);back.setGravity(android.view.Gravity.CENTER);back.setBackground(round(Color.rgb(23,35,56),dp(24)));topBar.addView(back,new LinearLayout.LayoutParams(dp(46),dp(46)));back.setOnClickListener(v->finish());
+        TextView brand=label("IDE PLUS",14,Color.rgb(59,130,246),true);LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(-2,-2);brandParams.leftMargin=dp(12);topBar.addView(brand,brandParams);
+        TextView screenTitle=label("Build Manager",27,Color.WHITE,true);LinearLayout.LayoutParams screenTitleParams=new LinearLayout.LayoutParams(-1,-2);screenTitleParams.topMargin=dp(22);page.addView(screenTitle,screenTitleParams);
         page.addView(label("Build Android projects remotely with GitHub Actions.",14,0xff94a3b8,false));
         page.addView(label("SELECT PROJECT",12,0xff94a3b8,true));
         projects=new Spinner(this);page.addView(projects);
         page.addView(label("BUILD VARIANT",12,0xff94a3b8,true));
         variant=new Spinner(this);variant.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Debug","Release"}));page.addView(variant);
         page.addView(label("GITHUB REPOSITORY (owner/name)",12,0xff94a3b8,true));
-        repository=new EditText(this);repository.setSingleLine(true);repository.setText("Mohmmedgethup/IDE-PLUS");repository.setHint("owner/repository");page.addView(repository);
+        repository=new EditText(this);repository.setSingleLine(true);repository.setText("Mohmmedgethup/IDE-PLUS");repository.setHint("owner/repository");styleInput(repository);page.addView(repository);
         page.addView(label("GITHUB TOKEN",12,0xff94a3b8,true));
-        token=new EditText(this);token.setSingleLine(true);token.setHint("Contents: Read and write; Actions: Read and write");token.setInputType(129);page.addView(token);
+        token=new EditText(this);token.setSingleLine(true);token.setHint("Contents: Read and write; Actions: Read and write");token.setInputType(129);styleInput(token);page.addView(token);
         page.addView(label("Token is used only for this build session and is not saved. Project files are uploaded to ideplus-projects/ in the selected repository.",12,0xff94a3b8,false));
         build=new Button(this);build.setText("Build APK");page.addView(build);
         install=new Button(this);install.setText("Install latest APK");install.setEnabled(false);page.addView(install);
@@ -108,6 +110,15 @@ public class BuildManagerActivity extends Activity {
         loadHistory();
     }
     private void loadHistory(){if(history!=null){String value=getPreferences(MODE_PRIVATE).getString("build_history","No builds yet.");history.setText(value);}}
+    private void styleInput(EditText input){
+        input.setTextColor(Color.WHITE);input.setHintTextColor(0xff94a3b8);
+        input.setBackground(round(Color.rgb(23,35,56),dp(12)));
+        input.setPadding(dp(14),dp(12),dp(14),dp(12));
+    }
+    private android.graphics.drawable.GradientDrawable round(int color,int radius){
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);d.setCornerRadius(radius);d.setStroke(dp(1),0xff26364f);return d;
+    }
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,1);t.setPadding(0,dp(8),0,dp(8));return t;}
     private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
 }
