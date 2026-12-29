@@ -10,6 +10,9 @@ import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputConnectionWrapper;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.AutoCompleteTextView;
@@ -57,6 +60,8 @@ public class EditorActivity extends Activity {
     private final ArrayDeque<String> undoHistory = new ArrayDeque<>();
     private final ArrayDeque<String> redoHistory = new ArrayDeque<>();
     private boolean suppressHistory;
+    private boolean applyingCompletion;
+    private int completionRequestId;
     private String pendingHistoryText;
 
     private static final int COLOR_KEYWORD = Color.rgb(192, 132, 252);
@@ -229,23 +234,48 @@ public class EditorActivity extends Activity {
                     else break;
                 }
                 int end = Math.max(cursor, getSelectionEnd());
-                String selected = suggestion.toString();
-                editable.replace(start, end, selected);
-                int afterWord = start + selected.length();
-                boolean wordEnding = selected.length() > 0 &&
-                    (Character.isLetterOrDigit(selected.charAt(selected.length() - 1)) ||
-                     selected.charAt(selected.length() - 1) == '_' ||
-                     selected.charAt(selected.length() - 1) == ':');
-                if (wordEnding && (afterWord >= editable.length() ||
-                    !Character.isWhitespace(editable.charAt(afterWord)))) {
-                    editable.insert(afterWord, " ");
-                    afterWord++;
+                String selected = suggestion == null ? "" : suggestion.toString();
+                applyingCompletion = true;
+                try {
+                    editable.replace(start, end, selected);
+                    int afterWord = start + selected.length();
+                    boolean wordEnding = selected.length() > 0 &&
+                        (Character.isLetterOrDigit(selected.charAt(selected.length() - 1)) ||
+                         selected.charAt(selected.length() - 1) == '_' ||
+                         selected.charAt(selected.length() - 1) == ':' );
+                    if (wordEnding && (afterWord >= editable.length() ||
+                        !Character.isWhitespace(editable.charAt(afterWord)))) {
+                        editable.insert(afterWord, " ");
+                        afterWord++;
+                    }
+                    setSelection(afterWord);
+                } finally {
+                    applyingCompletion = false;
+                    completionRequestId++;
+                    dismissDropDown();
                 }
-                setSelection(afterWord);
-                dismissDropDown();
             }
-            @Override protected void onScrollChanged(int l, int t, int oldl, int oldt) {
-                super.onScrollChanged(l, t, oldl, oldt);
+            @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+                InputConnection target = super.onCreateInputConnection(outAttrs);
+                if (target == null) return null;
+                return new InputConnectionWrapper(target, true) {
+                    @Override public boolean commitText(CharSequence text, int newCursorPosition) {
+                        if (isEnterText(text)) {
+                            handleEditorEnter();
+                            return true;
+                        }
+                        return super.commitText(text, newCursorPosition);
+                    }
+                    @Override public boolean sendKeyEvent(android.view.KeyEvent event) {
+                        if (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER) {
+                            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) handleEditorEnter();
+                            return true;
+                        }
+                        return super.sendKeyEvent(event);
+                    }
+                };
+            }
+            @Override protected void onScrollChanged(int l, int t, int oldl, int oldt) {                super.onScrollChanged(l, t, oldl, oldt);
                 if (lineNumbers != null) lineNumbers.scrollTo(0, t);
             }
         };
@@ -272,6 +302,8 @@ public class EditorActivity extends Activity {
         codeEditor.setHorizontalScrollBarEnabled(true);
         codeEditor.setDropDownHeight(dp(180));
         codeEditor.setOnItemClickListener((parent, view, position, id) -> {
+            completionRequestId++;
+            codeEditor.dismissDropDown();
             saveCurrentBuffer();
             highlight(codeEditor.getText());
         });
@@ -283,33 +315,7 @@ public class EditorActivity extends Activity {
             }
             if (keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
                 codeEditor.dismissDropDown();
-                Editable editable = codeEditor.getText();
-                int cursor = Math.max(0, codeEditor.getSelectionStart());
-                int lineStart = cursor;
-                while (lineStart > 0 && editable.charAt(lineStart - 1) != '\n') lineStart--;
-                int indentEnd = lineStart;
-                while (indentEnd < editable.length()) {
-                    char ch = editable.charAt(indentEnd);
-                    if (ch == ' ' || ch == '\t') indentEnd++;
-                    else break;
-                }
-                String indent = editable.subSequence(lineStart, indentEnd).toString();
-                boolean betweenPair = cursor > 0 && cursor < editable.length() &&
-                    ((editable.charAt(cursor - 1) == '{' && editable.charAt(cursor) == '}') ||
-                     (editable.charAt(cursor - 1) == '(' && editable.charAt(cursor) == ')') ||
-                     (editable.charAt(cursor - 1) == '[' && editable.charAt(cursor) == ']'));
-                String insertion;
-                int newCursor;
-                if (betweenPair) {
-                    insertion = "\n" + indent + "    " + "\n" + indent;
-                    newCursor = cursor + 1 + indent.length() + 4;
-                } else {
-                    insertion = "\n" + indent;
-                    newCursor = cursor + insertion.length();
-                }
-                editable.insert(cursor, insertion);
-                codeEditor.setSelection(newCursor);
-                saveCurrentBuffer();
+                handleEditorEnter();
                 return true;
             }
             return false;
@@ -779,7 +785,8 @@ public class EditorActivity extends Activity {
     }
 
     private void updateCompletionContext(Editable editable) {
-        if (codeEditor == null || activeFile() == null) return;
+        if (codeEditor == null || activeFile() == null || applyingCompletion) return;
+        final int requestId = ++completionRequestId;
         int cursor = codeEditor.getSelectionStart();
         if (cursor < 0 || cursor > editable.length()) cursor = editable.length();
 
@@ -821,8 +828,9 @@ public class EditorActivity extends Activity {
         }
         if (prefix.length() >= 1 && completionAdapter != null) {
             completionAdapter.getFilter().filter(prefix, count -> {
-                if (count > 0 && codeEditor != null && codeEditor.hasFocus()) codeEditor.showDropDown();
-                else if (codeEditor != null) codeEditor.dismissDropDown();
+                if (requestId != completionRequestId || codeEditor == null) return;
+                if (count > 0 && codeEditor.hasFocus()) codeEditor.showDropDown();
+                else codeEditor.dismissDropDown();
             });
         } else if (codeEditor != null) {
             codeEditor.dismissDropDown();
@@ -1084,6 +1092,48 @@ public class EditorActivity extends Activity {
         int end = Math.max(start, codeEditor.getSelectionEnd());
         editable.replace(start, end, quote + quote);
         codeEditor.setSelection(start + quote.length());
+    }
+
+    private boolean isEnterText(CharSequence text) {
+        return text != null && (text.toString().equals("\n") ||
+            text.toString().equals("\r") || text.toString().equals("\r\n"));
+    }
+
+    private void handleEditorEnter() {
+        if (codeEditor == null) return;
+        codeEditor.dismissDropDown();
+        Editable editable = codeEditor.getText();
+        int start = codeEditor.getSelectionStart();
+        int end = codeEditor.getSelectionEnd();
+        if (start < 0) start = editable.length();
+        if (end < 0) end = start;
+        int cursor = Math.min(start, end);
+        int selectionEnd = Math.max(start, end);
+        int lineStart = cursor;
+        while (lineStart > 0 && editable.charAt(lineStart - 1) != '\n') lineStart--;
+        int indentEnd = lineStart;
+        while (indentEnd < editable.length()) {
+            char ch = editable.charAt(indentEnd);
+            if (ch == ' ' || ch == '\t') indentEnd++;
+            else break;
+        }
+        String indent = editable.subSequence(lineStart, indentEnd).toString();
+        boolean betweenPair = cursor == selectionEnd && cursor > 0 && cursor < editable.length() &&
+            ((editable.charAt(cursor - 1) == '{' && editable.charAt(cursor) == '}') ||
+             (editable.charAt(cursor - 1) == '(' && editable.charAt(cursor) == ')') ||
+             (editable.charAt(cursor - 1) == '[' && editable.charAt(cursor) == ']'));
+        String insertion;
+        int newCursor;
+        if (betweenPair) {
+            insertion = "\n" + indent + "    " + "\n" + indent;
+            newCursor = cursor + 1 + indent.length() + 4;
+        } else {
+            insertion = "\n" + indent;
+            newCursor = cursor + insertion.length();
+        }
+        editable.replace(cursor, selectionEnd, insertion);
+        codeEditor.setSelection(newCursor);
+        saveCurrentBuffer();
     }
 
     private boolean deletePairedSymbol(boolean forward) {
