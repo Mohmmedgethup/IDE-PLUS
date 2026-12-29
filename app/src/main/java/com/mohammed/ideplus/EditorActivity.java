@@ -72,8 +72,10 @@ public class EditorActivity extends Activity {
             return;
         }
         createScreen();
+        renderTabs();
         loadActiveFile();
         installSyntaxHighlighting();
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
     @Override protected void onNewIntent(android.content.Intent intent) {
