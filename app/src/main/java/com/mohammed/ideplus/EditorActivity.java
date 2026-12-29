@@ -9,6 +9,8 @@ import android.text.Spannable;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -62,6 +64,8 @@ public class EditorActivity extends Activity {
     private final ArrayDeque<String> redoHistory = new ArrayDeque<>();
     private boolean suppressHistory;
     private boolean applyingCompletion;
+    private ScaleGestureDetector scaleGestureDetector;
+    private float editorTextSizeSp = 14f;
     private int completionRequestId;
     private String pendingHistoryText;
 
@@ -79,6 +83,8 @@ public class EditorActivity extends Activity {
             finish();
             return;
         }
+        editorTextSizeSp = Math.max(8f, Math.min(32f,
+            getPreferences(MODE_PRIVATE).getFloat("editor_text_size_sp", 14f)));
         expandTreeAncestors(activeFile() == null ? projectRoot : activeFile().getParentFile());
         createScreen();
         renderTabs();
@@ -216,7 +222,7 @@ public class EditorActivity extends Activity {
         lineNumbers = new TextView(this);
         lineNumbers.setText("1");
         lineNumbers.setTextColor(Color.rgb(100, 116, 139));
-        lineNumbers.setTextSize(14);
+        lineNumbers.setTextSize(editorTextSizeSp);
         lineNumbers.setTypeface(android.graphics.Typeface.MONOSPACE);
         lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
         lineNumbers.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -277,7 +283,15 @@ public class EditorActivity extends Activity {
                     }
                 };
             }
-            @Override protected void onScrollChanged(int l, int t, int oldl, int oldt) {                super.onScrollChanged(l, t, oldl, oldt);
+            @Override public boolean onTouchEvent(MotionEvent event) {
+                if (scaleGestureDetector != null) {
+                    scaleGestureDetector.onTouchEvent(event);
+                    if (scaleGestureDetector.isInProgress() || event.getPointerCount() > 1) return true;
+                }
+                return super.onTouchEvent(event);
+            }
+            @Override protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+                super.onScrollChanged(l, t, oldl, oldt);
                 if (lineNumbers != null) lineNumbers.scrollTo(0, t);
             }
         };
@@ -286,7 +300,21 @@ public class EditorActivity extends Activity {
         codeEditor.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         codeEditor.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
         codeEditor.setGravity(Gravity.TOP | Gravity.LEFT);
-        codeEditor.setTextSize(14);
+        codeEditor.setTextSize(editorTextSizeSp);
+        scaleGestureDetector = new ScaleGestureDetector(this,
+            new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                @Override public boolean onScale(ScaleGestureDetector detector) {
+                    float nextSize = editorTextSizeSp * detector.getScaleFactor();
+                    if (Math.abs(nextSize - editorTextSizeSp) >= 0.15f) {
+                        applyEditorTextSize(nextSize);
+                    }
+                    return true;
+                }
+                @Override public void onScaleEnd(ScaleGestureDetector detector) {
+                    getPreferences(MODE_PRIVATE).edit()
+                        .putFloat("editor_text_size_sp", editorTextSizeSp).apply();
+                }
+            });
         codeEditor.setTypeface(android.graphics.Typeface.MONOSPACE);
         codeEditor.setTextColor(COLOR_DEFAULT);
         codeEditor.setHintTextColor(Color.rgb(100, 116, 139));
@@ -1441,6 +1469,18 @@ public class EditorActivity extends Activity {
         updateLineNumbers(codeEditor.getText());
         codeEditor.setSelection(codeEditor.length());
         highlight(codeEditor.getText());
+    }
+
+    private void applyEditorTextSize(float sizeSp) {
+        editorTextSizeSp = Math.max(8f, Math.min(32f, sizeSp));
+        if (codeEditor != null) {
+            codeEditor.setTextSize(editorTextSizeSp);
+            codeEditor.requestLayout();
+        }
+        if (lineNumbers != null) {
+            lineNumbers.setTextSize(editorTextSizeSp);
+            lineNumbers.requestLayout();
+        }
     }
 
     private void updateLineNumbers(CharSequence source) {
