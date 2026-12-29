@@ -383,9 +383,18 @@ public class EditorActivity extends Activity {
         projectsSection.setOrientation(LinearLayout.VERTICAL);
         projectsSection.setPadding(dp(14), dp(12), dp(10), dp(8));
         projectsSection.setBackgroundColor(Color.rgb(20, 34, 55));
+        LinearLayout projectsHeader = new LinearLayout(this);
+        projectsHeader.setOrientation(LinearLayout.HORIZONTAL);
+        projectsHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView projectsHeading = label("MY PROJECTS", 13, Color.WHITE, true);
         projectsHeading.setPadding(dp(8), dp(3), dp(8), dp(8));
-        projectsSection.addView(projectsHeading, new LinearLayout.LayoutParams(-1, -2));
+        projectsHeader.addView(projectsHeading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView addProjectButton = drawerAddButton();
+        addProjectButton.setContentDescription("Create new project");
+        projectsHeader.addView(addProjectButton, new LinearLayout.LayoutParams(dp(36), dp(34)));
+        addProjectButton.setOnClickListener(v ->
+            startActivity(new Intent(EditorActivity.this, ProjectActivity.class)));
+        projectsSection.addView(projectsHeader, new LinearLayout.LayoutParams(-1, -2));
         android.widget.ScrollView projectsScroll = new android.widget.ScrollView(this);
         projectsScroll.setFillViewport(false);
         projectsScroll.setVerticalScrollBarEnabled(false);
@@ -434,9 +443,17 @@ public class EditorActivity extends Activity {
         if (!foundProject) addProjectShortcut(projectRoot);
 
         drawerContent.removeAllViews();
-        TextView heading = label(projectRoot.getName() + " FILES", 14, Color.WHITE, true);
-        heading.setPadding(dp(8), dp(3), dp(8), dp(12));
-        drawerContent.addView(heading);
+        LinearLayout filesHeader = new LinearLayout(this);
+        filesHeader.setOrientation(LinearLayout.HORIZONTAL);
+        filesHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = label("MY PROJECT FILES", 13, Color.WHITE, true);
+        heading.setPadding(dp(8), dp(3), dp(8), dp(8));
+        filesHeader.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView addFileButton = drawerAddButton();
+        addFileButton.setContentDescription("Create file or folder");
+        filesHeader.addView(addFileButton, new LinearLayout.LayoutParams(dp(36), dp(34)));
+        addFileButton.setOnClickListener(v -> showNewComponentDialog(getNewComponentTarget()));
+        drawerContent.addView(filesHeader, new LinearLayout.LayoutParams(-1, -2));
         android.view.View drawerSurface = (android.view.View) drawerContent.getTag();
         drawerSurface.setLongClickable(true);
         drawerSurface.setOnLongClickListener(v -> true);
@@ -460,6 +477,23 @@ public class EditorActivity extends Activity {
             drawer.setTranslationX(0f);
             drawerScrim.setAlpha(1f);
         }
+    }
+
+    private TextView drawerAddButton() {
+        TextView button = label("+", 23, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(roundRect(Color.rgb(37, 99, 235), dp(9)));
+        button.setFocusable(true);
+        return button;
+    }
+
+    private File getNewComponentTarget() {
+        if (selectedTreeItem != null) {
+            return selectedTreeItem.isDirectory()
+                ? selectedTreeItem : selectedTreeItem.getParentFile();
+        }
+        File active = activeFile();
+        return active == null ? projectRoot : active.getParentFile();
     }
 
     private void addProjectShortcut(File project) {
@@ -643,13 +677,13 @@ public class EditorActivity extends Activity {
 
     private String fileIcon(File file) {
         String ext = extension(file);
-        if ("java".equals(ext)) return "☕";
-        if ("kt".equals(ext) || "kts".equals(ext)) return "🟣";
-        if ("xml".equals(ext)) return "◇";
-        if ("json".equals(ext)) return "{}";
-        if ("txt".equals(ext) || "md".equals(ext)) return "▤";
-        if ("gradle".equals(ext)) return "🐘";
-        return "📄";
+        if ("java".equals(ext)) return "[JAVA]";
+        if ("kt".equals(ext) || "kts".equals(ext)) return "[KT]";
+        if ("xml".equals(ext)) return "[XML]";
+        if ("json".equals(ext)) return "[JSON]";
+        if ("txt".equals(ext) || "md".equals(ext)) return "[TXT]";
+        if ("gradle".equals(ext)) return "[GRADLE]";
+        return "[FILE]";
     }
 
     private void showFileActions(File target) {
@@ -1790,10 +1824,10 @@ public class EditorActivity extends Activity {
     @Override
     public void onBackPressed() {
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Close project")
-            .setMessage("هل تريد إغلاق المشروع؟")
-            .setPositiveButton("موافق", (dialog, which) -> finish())
-            .setNegativeButton("إلغاء", (dialog, which) -> dialog.dismiss())
+            .setTitle("Close Project")
+            .setMessage("Do you want to close this project?")
+            .setPositiveButton("OK", (dialog, which) -> finish())
+            .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
             .show();
     }
 
