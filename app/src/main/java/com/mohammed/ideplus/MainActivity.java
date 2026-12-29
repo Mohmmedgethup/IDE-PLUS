@@ -22,7 +22,7 @@ public class MainActivity extends Activity {
         versionText.setText("IDE PLUS  •  Version 1.3");
         newProjectButton.setOnClickListener(v ->
             startActivity(new Intent(MainActivity.this, ProjectActivity.class)));
-        openEditorButton.setText("Open Project Explorer");
+        openEditorButton.setText("📁  My Project");
         openEditorButton.setOnClickListener(v ->
             startActivity(new Intent(MainActivity.this, ProjectExplorerActivity.class)));
         gradleManagerButton.setOnClickListener(v ->
