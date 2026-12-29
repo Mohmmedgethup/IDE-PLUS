@@ -55,7 +55,7 @@ public class EditorActivity extends Activity {
     private final Set<String> expandedDirectories = new HashSet<>();
     private int activeIndex = -1;
     private boolean highlighting;
-    private boolean wordWrap = true;
+    private boolean wordWrap = false;
     private ArrayAdapter<String> completionAdapter;
     private String activeCompletionMode = "";
     private final ArrayDeque<String> undoHistory = new ArrayDeque<>();
@@ -79,6 +79,7 @@ public class EditorActivity extends Activity {
             finish();
             return;
         }
+        expandTreeAncestors(activeFile() == null ? projectRoot : activeFile().getParentFile());
         createScreen();
         renderTabs();
         loadActiveFile();
@@ -164,11 +165,6 @@ public class EditorActivity extends Activity {
         toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(42), dp(46)));
         drawerButton.setOnClickListener(v -> showDrawer());
 
-        TextView back = label("‹", 27, Color.rgb(59, 130, 246), true);
-        back.setGravity(Gravity.CENTER);
-        toolbar.addView(back, new LinearLayout.LayoutParams(dp(36), dp(46)));
-        back.setOnClickListener(v -> finish());
-
         filenameLabel = label("", 14, Color.WHITE, true);
         toolbar.addView(filenameLabel, new LinearLayout.LayoutParams(0, -2, 1));
         TextView save = label("SAVE", 12, Color.WHITE, true);
@@ -191,7 +187,7 @@ public class EditorActivity extends Activity {
         redoButton.setOnClickListener(v -> redoEdit());
         updateUndoRedoButtons();
 
-        wrapButton = label("WRAP", 11, Color.WHITE, true);
+        wrapButton = label("H-SCROLL", 11, Color.WHITE, true);
         wrapButton.setGravity(Gravity.CENTER);
         wrapButton.setPadding(dp(10), dp(9), dp(10), dp(9));
         toolbar.addView(wrapButton);
@@ -299,7 +295,7 @@ public class EditorActivity extends Activity {
         completionAdapter = new ArrayAdapter<String>(this,
             android.R.layout.simple_dropdown_item_1line, completionWords("java"));
         codeEditor.setAdapter(completionAdapter);
-        codeEditor.setHorizontallyScrolling(false);
+        codeEditor.setHorizontallyScrolling(true);
         codeEditor.setHorizontalScrollBarEnabled(true);
         codeEditor.setDropDownHeight(dp(180));
         codeEditor.setOnItemClickListener((parent, view, position, id) -> {
@@ -399,74 +395,87 @@ public class EditorActivity extends Activity {
     private void addTreeEntries(File directory, LinearLayout parent, int depth) {
         File[] children = directory.listFiles();
         if (children == null) return;
-        java.util.Arrays.sort(children, (a,b) -> {
+        java.util.Arrays.sort(children, (a, b) -> {
             if (a.isDirectory() != b.isDirectory()) return a.isDirectory() ? -1 : 1;
             return a.getName().compareToIgnoreCase(b.getName());
         });
+
+        // Render every item into one vertical list. Indentation and explicit folder
+        // arrows show the real parent/child relationship without nested row containers.
         for (File child : children) {
             if (child.getName().equals(".ideplus-project") || child.getName().equals(".git")) continue;
+
+            boolean folder = child.isDirectory();
+            boolean expanded = folder && expandedDirectories.contains(child.getAbsolutePath());
             LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(8 + depth * 18), dp(9), dp(6), dp(9));
-            row.setBackgroundColor(child.equals(selectedTreeItem) ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
-            String icon = child.isDirectory() ? "📁" : fileIcon(child);
+            row.setPadding(dp(8 + depth * 20), dp(9), dp(6), dp(9));
+            row.setMinimumHeight(dp(40));
+            row.setBackgroundColor(child.equals(selectedTreeItem)
+                ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
+
+            String icon = folder
+                ? (expanded ? "▾  📂" : "▸  📁")
+                : fileIcon(child);
             TextView name = label(icon + "  " + child.getName(), 13,
-                child.isDirectory() ? Color.rgb(191,219,254) : Color.rgb(226,232,240), false);
-            row.addView(name, new LinearLayout.LayoutParams(-1, -2));
-            parent.addView(row);
+                folder ? Color.rgb(191, 219, 254) : Color.rgb(226, 232, 240), folder);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+
             row.setOnClickListener(v -> {
                 selectedTreeItem = child;
-                if (child.isDirectory()) {
-                    Object tag = row.getTag();
-                    if (tag instanceof LinearLayout) {
-                        parent.removeView((LinearLayout) tag);
-                        row.setTag(null);
-                        expandedDirectories.remove(child.getAbsolutePath());
+                if (folder) {
+                    if (expandedDirectories.contains(child.getAbsolutePath())) {
+                        removeExpandedDirectoryAndDescendants(child);
                     } else {
-                        int index = parent.indexOfChild(row);
-                        LinearLayout nested = new LinearLayout(this);
-                        nested.setOrientation(LinearLayout.VERTICAL);
-                        parent.addView(nested, index + 1);
-                        row.setTag(nested);
                         expandedDirectories.add(child.getAbsolutePath());
-                        addTreeEntries(child, nested, depth + 1);
                     }
+                    showDrawer();
                 } else {
                     hideDrawer();
                     openInTab(child);
                 }
             });
-            if (child.isDirectory() && expandedDirectories.contains(child.getAbsolutePath())) {
-                LinearLayout nested = new LinearLayout(this);
-                nested.setOrientation(LinearLayout.VERTICAL);
-                int index = parent.indexOfChild(row);
-                parent.addView(nested, index + 1);
-                row.setTag(nested);
-                addTreeEntries(child, nested, depth + 1);
-            }
+
             row.setOnLongClickListener(v -> {
                 selectedTreeItem = child;
-                if (pendingTransfer != null) {
-                    startFileDrag(row);
-                } else showFileActions(child);
+                if (pendingTransfer != null) startFileDrag(row);
+                else showFileActions(child);
                 return true;
             });
-            row.setOnDragListener((v,event) -> {
-                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DRAG_STARTED)
+
+            row.setOnDragListener((v, event) -> {
+                if (folder && event.getAction() == android.view.DragEvent.ACTION_DRAG_STARTED) return true;
+                if (folder && event.getAction() == android.view.DragEvent.ACTION_DRAG_ENTERED) {
+                    row.setBackgroundColor(Color.rgb(37, 99, 235));
                     return true;
-                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DRAG_ENTERED) {
-                    row.setBackgroundColor(Color.rgb(37, 99, 235)); return true;
                 }
-                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DRAG_EXITED) {
-                    row.setBackgroundColor(Color.TRANSPARENT); return true;
+                if (folder && event.getAction() == android.view.DragEvent.ACTION_DRAG_EXITED) {
+                    row.setBackgroundColor(child.equals(selectedTreeItem)
+                        ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
+                    return true;
                 }
-                if (child.isDirectory() && event.getAction() == android.view.DragEvent.ACTION_DROP) {
+                if (folder && event.getAction() == android.view.DragEvent.ACTION_DROP) {
                     row.setBackgroundColor(Color.TRANSPARENT);
                     completeTransfer(child);
                     return true;
                 }
                 return true;
             });
+
+            if (expanded) addTreeEntries(child, parent, depth + 1);
+        }
+    }
+
+    private void removeExpandedDirectoryAndDescendants(File directory) {
+        String prefix = directory.getAbsolutePath() + File.separator;
+        java.util.Iterator<String> iterator = expandedDirectories.iterator();
+        while (iterator.hasNext()) {
+            String path = iterator.next();
+            if (path.equals(directory.getAbsolutePath()) || path.startsWith(prefix)) iterator.remove();
         }
     }
 
