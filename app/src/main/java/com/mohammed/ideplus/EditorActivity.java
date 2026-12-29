@@ -742,7 +742,11 @@ public class EditorActivity extends Activity {
                 if ("folder".equals(type)) promptFolderName(target);
                 else if ("resource files".equals(type)) showResourceDialog(target);
                 else if ("xml layout".equals(type)) promptComponent(target, "xml");
-                else promptComponent(target, type);
+                else {
+                    File componentTarget = isSourceComponent(type)
+                        ? resolveSourceDirectory(target) : target;
+                    promptComponent(componentTarget, type);
+                }
             }).setNegativeButton("Cancel", null).show();
     }
 
@@ -1003,6 +1007,41 @@ public class EditorActivity extends Activity {
         return null;
     }
 
+    private boolean isSourceComponent(String type) {
+        return "class".equals(type) || "interface".equals(type) ||
+            "enum".equals(type) || "generic class".equals(type) ||
+            "activity".equals(type) || "kotlin".equals(type);
+    }
+
+    // When the Java/Kotlin source root itself is selected, create source files
+    // beside MainActivity in the app's existing package directory.
+    private File resolveSourceDirectory(File directory) {
+        if (directory == null) return null;
+        File selected = directory;
+        if (selected.isFile()) selected = selected.getParentFile();
+        if (selected == null) return null;
+        File[] sourceRoots = {
+            new File(projectRoot, "app/src/main/java"),
+            new File(projectRoot, "app/src/main/kotlin"),
+            new File(projectRoot, "src/main/java"),
+            new File(projectRoot, "src/main/kotlin")
+        };
+        try {
+            String selectedPath = selected.getCanonicalPath();
+            for (File sourceRoot : sourceRoots) {
+                if (sourceRoot.getCanonicalPath().equals(selectedPath)) {
+                    File mainDirectory = findMainActivityDirectory();
+                    if (mainDirectory != null && mainDirectory.isDirectory())
+                        return mainDirectory.getCanonicalFile();
+                    break;
+                }
+            }
+            return selected.getCanonicalFile();
+        } catch (IOException e) {
+            return selected;
+        }
+    }
+
     private File findNamedFile(File directory, String name) {
         if (directory == null || !directory.isDirectory()) return null;
         File[] children = directory.listFiles();
@@ -1019,9 +1058,7 @@ public class EditorActivity extends Activity {
 
     private void createComponent(File directory, String type, String name, String access,
                                 boolean withMain, boolean withOnCreate) {
-        boolean sourceType = "class".equals(type) || "interface".equals(type) ||
-            "enum".equals(type) || "generic class".equals(type) || "activity".equals(type) ||
-            "kotlin".equals(type);
+        boolean sourceType = isSourceComponent(type);
         if (name.isEmpty() ||
             (sourceType && !name.matches("[A-Za-z_][A-Za-z0-9_]*")) ||
             (!sourceType && !name.matches("[A-Za-z0-9_.-]+"))) {
@@ -1030,9 +1067,9 @@ public class EditorActivity extends Activity {
         }
 
         boolean kotlin = "kotlin".equals(type);
-        // Respect the folder explicitly selected in the project tree. Do not silently
-        // redirect source files to MainActivity's package directory.
-        File base = directory;
+        // A selection of the source root means "use the app's main package".
+        // Selections of package subfolders remain unchanged.
+        File base = sourceType ? resolveSourceDirectory(directory) : directory;
         if (base != null && base.isFile()) base = base.getParentFile();
         if (base == null && selectedTreeItem != null) {
             base = selectedTreeItem.isDirectory() ? selectedTreeItem : selectedTreeItem.getParentFile();
