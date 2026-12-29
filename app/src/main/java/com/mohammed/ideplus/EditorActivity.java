@@ -276,8 +276,12 @@ public class EditorActivity extends Activity {
             highlight(codeEditor.getText());
         });
         codeEditor.setOnKeyListener((v, keyCode, event) -> {
-            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
-                event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+            if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == android.view.KeyEvent.KEYCODE_DEL ||
+                keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL) {
+                if (deletePairedSymbol(keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL)) return true;
+            }
+            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
                 codeEditor.dismissDropDown();
                 Editable editable = codeEditor.getText();
                 int cursor = Math.max(0, codeEditor.getSelectionStart());
@@ -290,11 +294,13 @@ public class EditorActivity extends Activity {
                     else break;
                 }
                 String indent = editable.subSequence(lineStart, indentEnd).toString();
-                boolean betweenBraces = cursor > 0 && cursor < editable.length() &&
-                    editable.charAt(cursor - 1) == '{' && editable.charAt(cursor) == '}';
+                boolean betweenPair = cursor > 0 && cursor < editable.length() &&
+                    ((editable.charAt(cursor - 1) == '{' && editable.charAt(cursor) == '}') ||
+                     (editable.charAt(cursor - 1) == '(' && editable.charAt(cursor) == ')') ||
+                     (editable.charAt(cursor - 1) == '[' && editable.charAt(cursor) == ']'));
                 String insertion;
                 int newCursor;
-                if (betweenBraces) {
+                if (betweenPair) {
                     insertion = "\n" + indent + "    " + "\n" + indent;
                     newCursor = cursor + 1 + indent.length() + 4;
                 } else {
@@ -1078,6 +1084,41 @@ public class EditorActivity extends Activity {
         int end = Math.max(start, codeEditor.getSelectionEnd());
         editable.replace(start, end, quote + quote);
         codeEditor.setSelection(start + quote.length());
+    }
+
+    private boolean deletePairedSymbol(boolean forward) {
+        if (codeEditor == null) return false;
+        Editable editable = codeEditor.getText();
+        int start = codeEditor.getSelectionStart();
+        int end = codeEditor.getSelectionEnd();
+        if (start < 0 || end < 0) return false;
+        if (start != end) return false;
+        int cursor = start;
+        String[] tokens = {"&&", "==", "!=", "=>", "->"};
+        for (String token : tokens) {
+            int tokenStart = forward ? cursor : cursor - token.length();
+            if (tokenStart >= 0 && tokenStart + token.length() <= editable.length() &&
+                editable.subSequence(tokenStart, tokenStart + token.length()).toString().equals(token)) {
+                editable.delete(tokenStart, tokenStart + token.length());
+                codeEditor.setSelection(tokenStart);
+                saveCurrentBuffer();
+                return true;
+            }
+        }
+        if (cursor > 0 && cursor < editable.length()) {
+            char left = editable.charAt(cursor - 1);
+            char right = editable.charAt(cursor);
+            boolean pair = (left == '(' && right == ')') || (left == '{' && right == '}') ||
+                (left == '[' && right == ']') || (left == '"' && right == '"') ||
+                (left == '\'' && right == '\'');
+            if (pair) {
+                editable.delete(cursor - 1, cursor + 1);
+                codeEditor.setSelection(cursor - 1);
+                saveCurrentBuffer();
+                return true;
+            }
+        }
+        return false;
     }
 
     private void insertBracketPair(String selectedBracket) {
