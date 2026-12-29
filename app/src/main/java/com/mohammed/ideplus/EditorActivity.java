@@ -405,6 +405,12 @@ public class EditorActivity extends Activity {
             }).start();
     }
 
+    private String treePathKey(File file) {
+        if (file == null) return "";
+        try { return file.getCanonicalPath(); }
+        catch (IOException e) { return file.getAbsolutePath(); }
+    }
+
     private void addTreeEntries(File directory, LinearLayout parent, int depth) {
         File[] children = directory.listFiles();
         if (children == null) return;
@@ -419,7 +425,7 @@ public class EditorActivity extends Activity {
             if (child.getName().equals(".ideplus-project") || child.getName().equals(".git")) continue;
 
             boolean folder = child.isDirectory();
-            boolean expanded = folder && expandedDirectories.contains(child.getAbsolutePath());
+            boolean expanded = folder && expandedDirectories.contains(treePathKey(child));
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -444,7 +450,7 @@ public class EditorActivity extends Activity {
                     if (expandedDirectories.contains(child.getAbsolutePath())) {
                         removeExpandedDirectoryAndDescendants(child);
                     } else {
-                        expandedDirectories.add(child.getAbsolutePath());
+                        expandedDirectories.add(treePathKey(child));
                     }
                     showDrawer();
                 } else {
@@ -484,11 +490,11 @@ public class EditorActivity extends Activity {
     }
 
     private void removeExpandedDirectoryAndDescendants(File directory) {
-        String prefix = directory.getAbsolutePath() + File.separator;
+        String directoryKey = treePathKey(directory);\n        String prefix = directoryKey + File.separator;
         java.util.Iterator<String> iterator = expandedDirectories.iterator();
         while (iterator.hasNext()) {
             String path = iterator.next();
-            if (path.equals(directory.getAbsolutePath()) || path.startsWith(prefix)) iterator.remove();
+            if (path.equals(directoryKey) || path.startsWith(prefix)) iterator.remove();
         }
     }
 
@@ -564,7 +570,7 @@ public class EditorActivity extends Activity {
     private void expandTreeAncestors(File directory) {
         File current = directory;
         while (current != null && !current.equals(projectRoot)) {
-            if (current.isDirectory()) expandedDirectories.add(current.getAbsolutePath());
+            if (current.isDirectory()) expandedDirectories.add(treePathKey(current));
             current = current.getParentFile();
         }
     }
