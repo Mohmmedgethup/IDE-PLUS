@@ -828,55 +828,55 @@ public class EditorActivity extends Activity {
                     switch (which) {
                         case 0:
                             fileName = "strings.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <string name=\\"app_name\\">My App</string>\\n    <string name=\\"hello_message\\">Hello world</string>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">My App</string>\n    <string name=\"hello_message\">Hello world</string>\n</resources>\n";
                             break;
                         case 1:
                             fileName = "colors.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <color name=\\"color_primary\\">#3F51B5</color>\\n    <color name=\\"color_primary_dark\\">#303F9F</color>\\n    <color name=\\"color_accent\\">#FF4081</color>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"color_primary\">#3F51B5</color>\n    <color name=\"color_primary_dark\">#303F9F</color>\n    <color name=\"color_accent\">#FF4081</color>\n</resources>\n";
                             break;
                         case 2:
                             fileName = "dimens.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <dimen name=\\"spacing_small\\">8dp</dimen>\\n    <dimen name=\\"spacing_medium\\">16dp</dimen>\\n    <dimen name=\\"spacing_large\\">24dp</dimen>\\n    <dimen name=\\"text_size_body\\">16sp</dimen>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <dimen name=\"spacing_small\">8dp</dimen>\n    <dimen name=\"spacing_medium\">16dp</dimen>\n    <dimen name=\"spacing_large\">24dp</dimen>\n    <dimen name=\"text_size_body\">16sp</dimen>\n</resources>\n";
                             break;
                         case 3:
                             fileName = "styles.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <style name=\\"AppTheme\\">\\n        <item name=\\"android:fontFamily\\">sans</item>\\n    </style>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"AppTheme\">\n        <item name=\"android:fontFamily\">sans</item>\n    </style>\n</resources>\n";
                             break;
                         case 4:
                             fileName = "themes.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <style name=\\"Theme.MyApp\\">\\n        <item name=\\"android:windowLightStatusBar\\">true</item>\\n    </style>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.MyApp\">\n        <item name=\"android:windowLightStatusBar\">true</item>\n    </style>\n</resources>\n";
                             break;
                         case 5:
                             fileName = "arrays.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <string-array name=\\"example_items\\">\\n        <item>First</item>\\n        <item>Second</item>\\n    </string-array>\\n    <integer-array name=\\"example_numbers\\">\\n        <item>1</item>\\n        <item>2</item>\\n    </integer-array>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string-array name=\"example_items\">\n        <item>First</item>\n        <item>Second</item>\n    </string-array>\n    <integer-array name=\"example_numbers\">\n        <item>1</item>\n        <item>2</item>\n    </integer-array>\n</resources>\n";
                             break;
                         case 6:
                             fileName = "integers.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <integer name=\\"animation_duration\\">300</integer>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <integer name=\"animation_duration\">300</integer>\n</resources>\n";
                             break;
                         case 7:
                             fileName = "bools.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <bool name=\\"is_feature_enabled\\">true</bool>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <bool name=\"is_feature_enabled\">true</bool>\n</resources>\n";
                             break;
                         case 8:
                             fileName = "plurals.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <plurals name=\\"item_count\\">\\n        <item quantity=\\"one\\">%d item</item>\\n        <item quantity=\\"other\\">%d items</item>\\n    </plurals>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <plurals name=\"item_count\">\n        <item quantity=\"one\">%d item</item>\n        <item quantity=\"other\">%d items</item>\n    </plurals>\n</resources>\n";
                             break;
                         case 9:
                             fileName = "attrs.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<resources>\\n    <declare-styleable name=\\"CustomView\\">\\n        <attr name=\\"titleText\\" format=\\"string\\" />\\n        <attr name=\\"titleColor\\" format=\\"color\\" />\\n    </declare-styleable>\\n</resources>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <declare-styleable name=\"CustomView\">\n        <attr name=\"titleText\" format=\"string\" />\n        <attr name=\"titleColor\" format=\"color\" />\n    </declare-styleable>\n</resources>\n";
                             break;
                         case 10:
                             fileName = "background_shape.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<shape xmlns:android=\\"http://schemas.android.com/apk/res/android\\" android:shape=\\"rectangle\\">\\n    <corners android:radius=\\"12dp\\" />\\n    <solid android:color=\\"#3F51B5\\" />\\n</shape>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\" android:shape=\"rectangle\">\n    <corners android:radius=\"12dp\" />\n    <solid android:color=\"#3F51B5\" />\n</shape>\n";
                             break;
                         case 11:
                             fileName = "button_selector.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<selector xmlns:android=\\"http://schemas.android.com/apk/res/android\\">\\n    <item android:state_pressed=\\"true\\" android:drawable=\\"@android:drawable/btn_default\\" />\\n    <item android:drawable=\\"@android:drawable/btn_default\\" />\\n</selector>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<selector xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <item android:state_pressed=\"true\" android:drawable=\"@android:drawable/btn_default\" />\n    <item android:drawable=\"@android:drawable/btn_default\" />\n</selector>\n";
                             break;
                         default:
                             fileName = "ic_sample.xml";
-                            content = "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?>\\n<vector xmlns:android=\\"http://schemas.android.com/apk/res/android\\" android:width=\\"24dp\\" android:height=\\"24dp\\" android:viewportWidth=\\"24\\" android:viewportHeight=\\"24\\">\\n    <path android:fillColor=\\"#FF000000\\" android:pathData=\\"M12,2 L22,22 L2,22 Z\\" />\\n</vector>\\n";
+                            content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\">\n    <path android:fillColor=\"#FF000000\" android:pathData=\"M12,2 L22,22 L2,22 Z\" />\n</vector>\n";
                             break;
                     }
                     File output = new File(destination, fileName);
