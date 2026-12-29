@@ -584,6 +584,8 @@ public class EditorActivity extends Activity {
                 File dest=new File(target.getParentFile(),name);
                 if (dest.exists()) { Toast.makeText(this,"Name already exists",Toast.LENGTH_SHORT).show(); return; }
                 if (target.renameTo(dest)) {
+                    selectedTreeItem = dest;
+                    expandTreeAncestors(dest.getParentFile());
                     int index=indexOf(target); if(index>=0) openFiles.set(index,dest);
                     String old=target.getAbsolutePath(); String value=buffers.remove(old);
                     if(value!=null) buffers.put(dest.getAbsolutePath(),value);
@@ -595,7 +597,7 @@ public class EditorActivity extends Activity {
     private void duplicateFile(File target) {
         File dest = new File(target.getParentFile(), target.getName() + " copy");
         int n=2; while(dest.exists()) dest=new File(target.getParentFile(),target.getName()+" copy "+(n++));
-        try { copyRecursively(target,dest); showDrawer(); }
+        try { copyRecursively(target,dest); selectedTreeItem = dest; expandTreeAncestors(dest.getParentFile()); showDrawer(); }
         catch(Exception e) { Toast.makeText(this,"Duplicate failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
     }
 
@@ -684,7 +686,7 @@ public class EditorActivity extends Activity {
                 java.io.OutputStream out=new java.io.FileOutputStream(dest);
                 try { byte[] b=new byte[8192]; int count; while((count=in.read(b))>0) out.write(b,0,count); }
                 finally { in.close(); out.close(); }
-                showDrawer(); Toast.makeText(this,"Imported "+dest.getName(),Toast.LENGTH_SHORT).show();
+                selectedTreeItem = dest; expandTreeAncestors(importTarget); showDrawer(); Toast.makeText(this,"Imported "+dest.getName(),Toast.LENGTH_SHORT).show();
             } else if(requestCode==7102 && importTarget!=null) {
                 java.io.InputStream in=new java.io.FileInputStream(importTarget);
                 java.io.OutputStream out=getContentResolver().openOutputStream(data.getData());
@@ -737,6 +739,7 @@ public class EditorActivity extends Activity {
                 }
                 if (folder.mkdirs()) {
                     selectedTreeItem = folder;
+                    expandTreeAncestors(directory);
                     Toast.makeText(this, "Folder created.", Toast.LENGTH_SHORT).show();
                     showDrawer();
                 } else Toast.makeText(this, "Could not create folder.", Toast.LENGTH_LONG).show();
@@ -926,7 +929,9 @@ public class EditorActivity extends Activity {
     private File findMainActivityDirectory() {
         File[] roots = {
             new File(projectRoot, "app/src/main/java"),
-            new File(projectRoot, "app/src/main/kotlin")
+            new File(projectRoot, "app/src/main/kotlin"),
+            new File(projectRoot, "src/main/java"),
+            new File(projectRoot, "src/main/kotlin")
         };
         for (File root : roots) {
             File found = findNamedFile(root, "MainActivity.java");
