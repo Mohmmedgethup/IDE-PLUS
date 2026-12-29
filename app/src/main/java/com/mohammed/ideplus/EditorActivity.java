@@ -785,6 +785,7 @@ public class EditorActivity extends Activity {
             "themes.xml — Themes", "arrays.xml — String / integer arrays",
             "integers.xml — Integer values", "bools.xml — Boolean values",
             "plurals.xml — Plural resources", "attrs.xml — Custom attributes",
+            "ids.xml — ID resources", "fractions.xml — Fraction values",
             "drawable shape XML", "drawable selector XML", "drawable vector XML",
             "Audio file — Import to res/raw", "Video file — Import to res/raw",
             "Create all standard resource folders", "Create assets/documents and assets/demo"
@@ -796,13 +797,13 @@ public class EditorActivity extends Activity {
                     if (res == null) res = new File(projectRoot, "app/src/main/res");
                     if (!res.exists() && !res.mkdirs()) throw new IOException("Cannot create res folder.");
 
-                    if (which == 13 || which == 14) {
+                    if (which == 15 || which == 16) {
                         File raw = new File(res, "raw");
                         if (!raw.exists() && !raw.mkdirs()) throw new IOException("Cannot create res/raw.");
                         chooseImportTarget(raw);
                         return;
                     }
-                    if (which == 15) {
+                    if (which == 17) {
                         createStandardResourceFolders(res);
                         selectedTreeItem = res;
                         expandTreeAncestors(res);
@@ -810,7 +811,7 @@ public class EditorActivity extends Activity {
                         showDrawer();
                         return;
                     }
-                    if (which == 16) {
+                    if (which == 18) {
                         File assets = new File(projectRoot, "app/src/main/assets");
                         File docs = new File(assets, "documents");
                         File demo = new File(assets, "demo");
@@ -823,7 +824,7 @@ public class EditorActivity extends Activity {
                         return;
                     }
 
-                    String folder = which >= 10 && which <= 12 ? "drawable" : "values";
+                    String folder = which >= 12 && which <= 14 ? "drawable" : "values";
                     File destination = new File(res, folder);
                     if (!destination.exists() && !destination.mkdirs()) throw new IOException("Cannot create " + folder + ".");
                     String fileName;
@@ -870,10 +871,18 @@ public class EditorActivity extends Activity {
                             content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <declare-styleable name=\"CustomView\">\n        <attr name=\"titleText\" format=\"string\" />\n        <attr name=\"titleColor\" format=\"color\" />\n    </declare-styleable>\n</resources>\n";
                             break;
                         case 10:
+                            fileName = "ids.xml";
+                            content = "<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?>\\n<resources>\\n    <item name=\\\"view_title\\\" type=\\\"id\\\" />\\n    <item name=\\\"view_action\\\" type=\\\"id\\\" />\\n</resources>\\n";
+                            break;
+                        case 11:
+                            fileName = "fractions.xml";
+                            content = "<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?>\\n<resources>\\n    <fraction name=\\\"half\\\" format=\\\"%\\\">50%</fraction>\\n</resources>\\n";
+                            break;
+                        case 12:
                             fileName = "background_shape.xml";
                             content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\" android:shape=\"rectangle\">\n    <corners android:radius=\"12dp\" />\n    <solid android:color=\"#3F51B5\" />\n</shape>\n";
                             break;
-                        case 11:
+                        case 13:
                             fileName = "button_selector.xml";
                             content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<selector xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <item android:state_pressed=\"true\" android:drawable=\"@android:drawable/btn_default\" />\n    <item android:drawable=\"@android:drawable/btn_default\" />\n</selector>\n";
                             break;
