@@ -229,8 +229,14 @@ public class EditorActivity extends Activity {
                     else break;
                 }
                 int end = Math.max(cursor, getSelectionEnd());
-                editable.replace(start, end, suggestion);
-                setSelection(start + suggestion.length());
+                String selected = suggestion.toString();
+                editable.replace(start, end, selected);
+                int afterWord = start + selected.length();
+                if (afterWord >= editable.length() ||
+                    !Character.isWhitespace(editable.charAt(afterWord))) {
+                    editable.insert(afterWord, " ");
+                }
+                setSelection(afterWord + 1);
                 dismissDropDown();
             }
             @Override protected void onScrollChanged(int l, int t, int oldl, int oldt) {
@@ -268,10 +274,30 @@ public class EditorActivity extends Activity {
             if (keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
                 event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                 codeEditor.dismissDropDown();
-                android.text.Editable editable = codeEditor.getText();
+                Editable editable = codeEditor.getText();
                 int cursor = Math.max(0, codeEditor.getSelectionStart());
-                editable.insert(cursor, "\n");
-                codeEditor.setSelection(cursor + 1);
+                int lineStart = cursor;
+                while (lineStart > 0 && editable.charAt(lineStart - 1) != '\n') lineStart--;
+                int indentEnd = lineStart;
+                while (indentEnd < editable.length()) {
+                    char ch = editable.charAt(indentEnd);
+                    if (ch == ' ' || ch == '\t') indentEnd++;
+                    else break;
+                }
+                String indent = editable.subSequence(lineStart, indentEnd).toString();
+                boolean betweenBraces = cursor > 0 && cursor < editable.length() &&
+                    editable.charAt(cursor - 1) == '{' && editable.charAt(cursor) == '}';
+                String insertion;
+                int newCursor;
+                if (betweenBraces) {
+                    insertion = "\n" + indent + "    " + "\n" + indent;
+                    newCursor = cursor + 1 + indent.length() + 4;
+                } else {
+                    insertion = "\n" + indent;
+                    newCursor = cursor + insertion.length();
+                }
+                editable.insert(cursor, insertion);
+                codeEditor.setSelection(newCursor);
                 saveCurrentBuffer();
                 return true;
             }
@@ -975,12 +1001,18 @@ public class EditorActivity extends Activity {
     private void addSymbolBar(LinearLayout page) {
         android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        scroll.setTextDirection(View.TEXT_DIRECTION_LTR);
         LinearLayout keys = new LinearLayout(this);
         keys.setOrientation(LinearLayout.HORIZONTAL);
+        keys.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        keys.setTextDirection(View.TEXT_DIRECTION_LTR);
         keys.setGravity(Gravity.CENTER_VERTICAL);
         keys.setPadding(dp(2), dp(3), dp(2), dp(3));
         TextView tabKey = label("→", 19, Color.WHITE, true);
         tabKey.setGravity(Gravity.CENTER);
+        tabKey.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        tabKey.setTextDirection(View.TEXT_DIRECTION_LTR);
         tabKey.setPadding(dp(12), dp(8), dp(12), dp(8));
         tabKey.setMinWidth(dp(44));
         tabKey.setBackgroundColor(Color.rgb(37, 99, 235));
@@ -996,6 +1028,8 @@ public class EditorActivity extends Activity {
         for (String symbol : symbols) {
             TextView key = label(symbol, 14, Color.WHITE, true);
             key.setGravity(Gravity.CENTER);
+            key.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            key.setTextDirection(View.TEXT_DIRECTION_LTR);
             key.setPadding(dp(9), dp(8), dp(9), dp(8));
             key.setMinWidth(dp(38));
             key.setBackgroundColor(Color.rgb(30, 41, 59));
@@ -1003,8 +1037,16 @@ public class EditorActivity extends Activity {
             kp.setMargins(dp(2), 0, dp(2), 0);
             keys.addView(key, kp);
             key.setOnClickListener(v -> {
-                if ("\"".equals(symbol) || "'".equals(symbol)) insertEditorPair(symbol);
-                else insertEditorText(symbol);
+                if ("\"".equals(symbol) || "'".equals(symbol)) {
+                    insertEditorPair(symbol);
+                } else if ("(".equals(symbol) || ")".equals(symbol) ||
+                    "{".equals(symbol) || "}".equals(symbol) ||
+                    "[".equals(symbol) || "]".equals(symbol) ||
+                    "<".equals(symbol) || ">".equals(symbol)) {
+                    insertBracketPair(symbol);
+                } else {
+                    insertEditorText(symbol);
+                }
             });
         }
         scroll.addView(keys);
@@ -1031,6 +1073,21 @@ public class EditorActivity extends Activity {
         int end = Math.max(start, codeEditor.getSelectionEnd());
         editable.replace(start, end, quote + quote);
         codeEditor.setSelection(start + quote.length());
+    }
+
+    private void insertBracketPair(String selectedBracket) {
+        String pair;
+        if ("(".equals(selectedBracket) || ")".equals(selectedBracket)) pair = "()";
+        else if ("{".equals(selectedBracket) || "}".equals(selectedBracket)) pair = "{}";
+        else if ("[".equals(selectedBracket) || "]".equals(selectedBracket)) pair = "[]";
+        else pair = "<>";
+        if (codeEditor == null) return;
+        codeEditor.requestFocus();
+        Editable editable = codeEditor.getText();
+        int start = Math.max(0, codeEditor.getSelectionStart());
+        int end = Math.max(start, codeEditor.getSelectionEnd());
+        editable.replace(start, end, pair);
+        codeEditor.setSelection(start + 1);
     }
 
     private void updateUndoRedoButtons() {
