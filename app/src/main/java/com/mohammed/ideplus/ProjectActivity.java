@@ -167,9 +167,22 @@ public class ProjectActivity extends Activity {
         try {
             createStructure(project, packageName, language, minSdk, maxSdk);
             Toast.makeText(this, "Project created successfully", Toast.LENGTH_SHORT).show();
-            Intent openProject = new Intent(this, ProjectExplorerActivity.class);
-            openProject.putExtra(ProjectExplorerActivity.EXTRA_PROJECT_PATH, project.getCanonicalPath());
-            startActivity(openProject);
+            String packagePath = packageName.replace('.', File.separatorChar);
+            File mainSource = new File(project, "app/src/main/" +
+                (language.equals("Kotlin") ? "kotlin/" + packagePath + "/MainActivity.kt"
+                    : "java/" + packagePath + "/MainActivity.java"));
+            File kotlinExample = new File(project, "app/src/main/kotlin/" + packagePath + "/KotlinExample.kt");
+            File mainLayout = new File(project, "app/src/main/res/layout/activity_main.xml");
+            java.util.ArrayList<String> initialFiles = new java.util.ArrayList<>();
+            if (mainSource.isFile()) initialFiles.add(mainSource.getCanonicalPath());
+            if (kotlinExample.isFile()) initialFiles.add(kotlinExample.getCanonicalPath());
+            if (mainLayout.isFile()) initialFiles.add(mainLayout.getCanonicalPath());
+            if (initialFiles.isEmpty()) throw new IOException("Main project source files were not generated.");
+            Intent editor = new Intent(this, EditorActivity.class);
+            editor.putExtra(EditorActivity.EXTRA_FILE_PATH, initialFiles.get(0));
+            editor.putExtra(EditorActivity.EXTRA_PROJECT_ROOT, project.getCanonicalPath());
+            editor.putExtra(EditorActivity.EXTRA_INITIAL_FILES, initialFiles.toArray(new String[0]));
+            startActivity(editor);
             finish();
         } catch (IOException e) {
             deleteTree(project);
