@@ -47,6 +47,7 @@ public class EditorActivity extends Activity {
     private TextView lineNumbers;
     private LinearLayout tabBar;
     private TextView filenameLabel;
+    private TextView filePathLabel;
     private TextView wrapButton;
     private TextView undoButton;
     private TextView redoButton;
@@ -153,6 +154,7 @@ public class EditorActivity extends Activity {
 
     private android.widget.FrameLayout rootFrame;
     private LinearLayout drawerContent;
+    private LinearLayout projectsContent;
     private View drawerScrim;
     private File pendingTransfer;
     private boolean pendingMove;
@@ -171,11 +173,6 @@ public class EditorActivity extends Activity {
         toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         toolbar.setTextDirection(View.TEXT_DIRECTION_LTR);
         toolbar.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        TextView backButton = label("‹", 30, Color.WHITE, true);
-        backButton.setGravity(Gravity.CENTER);
-        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(34), dp(46)));
-        backButton.setOnClickListener(v -> finish());
-
         TextView drawerButton = label("☰", 21, Color.WHITE, true);
         drawerButton.setGravity(Gravity.CENTER);
         toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(38), dp(46)));
@@ -183,11 +180,12 @@ public class EditorActivity extends Activity {
 
         filenameLabel = label("", 14, Color.WHITE, true);
         toolbar.addView(filenameLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView save = label("SAVE", 12, Color.WHITE, true);
+        TextView save = label("💾", 19, Color.WHITE, true);
         save.setGravity(Gravity.CENTER);
-        save.setPadding(dp(12), dp(9), dp(12), dp(9));
+        save.setContentDescription("Save file");
+        save.setPadding(dp(10), dp(7), dp(10), dp(7));
         save.setBackgroundColor(Color.rgb(37, 99, 235));
-        toolbar.addView(save);
+        toolbar.addView(save, new LinearLayout.LayoutParams(dp(42), dp(40)));
         save.setOnClickListener(v -> saveFile());
 
         undoButton = label("↶", 20, Color.WHITE, true);
@@ -218,6 +216,15 @@ public class EditorActivity extends Activity {
         LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
         tabsParams.topMargin = dp(5);
         page.addView(tabScroll, tabsParams);
+
+        filePathLabel = label("", 10, Color.rgb(125, 155, 190), false);
+        filePathLabel.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        filePathLabel.setTextDirection(View.TEXT_DIRECTION_LTR);
+        filePathLabel.setSingleLine(true);
+        filePathLabel.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        filePathLabel.setPadding(dp(8), dp(5), dp(8), dp(7));
+        filePathLabel.setBackgroundColor(Color.rgb(15, 23, 42));
+        page.addView(filePathLabel, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout editorRow = new LinearLayout(this);
         editorRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -366,42 +373,70 @@ public class EditorActivity extends Activity {
         rootFrame.addView(drawerScrim, new android.widget.FrameLayout.LayoutParams(-1, -1));
         drawerScrim.setOnClickListener(v -> hideDrawer());
 
+        LinearLayout drawerPanel = new LinearLayout(this);
+        drawerPanel.setOrientation(LinearLayout.VERTICAL);
+        drawerPanel.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        drawerPanel.setBackgroundColor(Color.rgb(17, 27, 45));
+
+        int projectsHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.25f);
+        LinearLayout projectsSection = new LinearLayout(this);
+        projectsSection.setOrientation(LinearLayout.VERTICAL);
+        projectsSection.setPadding(dp(14), dp(12), dp(10), dp(8));
+        projectsSection.setBackgroundColor(Color.rgb(20, 34, 55));
+        TextView projectsHeading = label("MY PROJECTS", 13, Color.WHITE, true);
+        projectsHeading.setPadding(dp(8), dp(3), dp(8), dp(8));
+        projectsSection.addView(projectsHeading, new LinearLayout.LayoutParams(-1, -2));
+        android.widget.ScrollView projectsScroll = new android.widget.ScrollView(this);
+        projectsScroll.setFillViewport(false);
+        projectsScroll.setVerticalScrollBarEnabled(false);
+        projectsContent = new LinearLayout(this);
+        projectsContent.setOrientation(LinearLayout.VERTICAL);
+        projectsContent.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        projectsScroll.addView(projectsContent);
+        projectsSection.addView(projectsScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        drawerPanel.addView(projectsSection, new LinearLayout.LayoutParams(-1, projectsHeight));
+
         android.widget.ScrollView drawerScroll = new android.widget.ScrollView(this);
         drawerScroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         drawerScroll.setFillViewport(true);
         drawerContent = new LinearLayout(this);
         drawerContent.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         drawerContent.setOrientation(LinearLayout.VERTICAL);
-        drawerContent.setPadding(dp(14), dp(18), dp(10), dp(20));
+        drawerContent.setPadding(dp(14), dp(12), dp(10), dp(20));
         drawerContent.setBackgroundColor(Color.rgb(17, 27, 45));
         drawerScroll.addView(drawerContent);
+        drawerPanel.addView(drawerScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
         android.widget.FrameLayout.LayoutParams drawerParams =
             new android.widget.FrameLayout.LayoutParams(dp(300), -1, Gravity.LEFT);
-        drawerScroll.setVisibility(View.GONE);
-        rootFrame.addView(drawerScroll, drawerParams);
-        drawerScroll.setTag("IDEPLUS_DRAWER");
-        drawerContent.setTag(drawerScroll);
+        drawerPanel.setVisibility(View.GONE);
+        rootFrame.addView(drawerPanel, drawerParams);
+        drawerPanel.setTag("IDEPLUS_DRAWER");
+        drawerContent.setTag(drawerPanel);
         setContentView(rootFrame);
     }
 
     private void showDrawer() {
         android.view.View drawer = (android.view.View) drawerContent.getTag();
+        projectsContent.removeAllViews();
+        File projectsRoot = projectRoot.getParentFile();
+        File[] projects = projectsRoot == null ? null : projectsRoot.listFiles();
+        boolean foundProject = false;
+        if (projects != null) {
+            java.util.Arrays.sort(projects, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+            for (File project : projects) {
+                if (project.isDirectory() && new File(project, ".ideplus-project").isFile()) {
+                    addProjectShortcut(project);
+                    foundProject = true;
+                }
+            }
+        }
+        if (!foundProject) addProjectShortcut(projectRoot);
+
         drawerContent.removeAllViews();
-        TextView heading = label("PROJECT FILES", 16, Color.WHITE, true);
-        heading.setPadding(dp(8), dp(4), dp(8), dp(14));
+        TextView heading = label(projectRoot.getName() + " FILES", 14, Color.WHITE, true);
+        heading.setPadding(dp(8), dp(3), dp(8), dp(12));
         drawerContent.addView(heading);
-        TextView root = label("⌂  " + projectRoot.getName(), 14, Color.rgb(96,165,250), true);
-        root.setPadding(dp(8), dp(10), dp(8), dp(10));
-        root.setBackgroundColor(projectRoot.equals(selectedTreeItem)
-            ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
-        drawerContent.addView(root);
-        root.setOnClickListener(v -> {
-            selectedTreeItem = projectRoot;
-            showDrawer();
-        });
-        // The project-root row is navigation only. Long-pressing it or empty
-        // drawer space must never open the root actions dialog (for example "example").
-        root.setLongClickable(false);
         android.view.View drawerSurface = (android.view.View) drawerContent.getTag();
         drawerSurface.setLongClickable(true);
         drawerSurface.setOnLongClickListener(v -> true);
@@ -425,6 +460,41 @@ public class EditorActivity extends Activity {
             drawer.setTranslationX(0f);
             drawerScrim.setAlpha(1f);
         }
+    }
+
+    private void addProjectShortcut(File project) {
+        boolean selected = project.getCanonicalFile().equals(projectRoot);
+        TextView item = label((selected ? "●  " : "▸  ") + project.getName(), 12,
+            selected ? Color.WHITE : Color.rgb(191, 219, 254), selected);
+        item.setSingleLine(true);
+        item.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        item.setPadding(dp(9), dp(8), dp(7), dp(8));
+        item.setBackgroundColor(selected ? Color.rgb(37, 58, 91) : Color.TRANSPARENT);
+        projectsContent.addView(item, new LinearLayout.LayoutParams(-1, -2));
+        item.setOnClickListener(v -> {
+            if (selected) return;
+            File main = findNamedFile(project, "MainActivity.java");
+            if (main == null) main = findNamedFile(project, "MainActivity.kt");
+            if (main == null || !main.isFile()) {
+                Toast.makeText(this, "No MainActivity found in " + project.getName(), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                ArrayList<String> initial = new ArrayList<>();
+                initial.add(main.getCanonicalPath());
+                File layout = new File(project, "app/src/main/res/layout/activity_main.xml");
+                if (!layout.isFile()) layout = new File(project, "src/main/res/layout/activity_main.xml");
+                if (layout.isFile()) initial.add(layout.getCanonicalPath());
+                Intent intent = new Intent(this, EditorActivity.class);
+                intent.putExtra(EXTRA_FILE_PATH, main.getCanonicalPath());
+                intent.putExtra(EXTRA_PROJECT_ROOT, project.getCanonicalPath());
+                intent.putExtra(EXTRA_INITIAL_FILES, initial.toArray(new String[0]));
+                startActivity(intent);
+                finish();
+            } catch (IOException e) {
+                Toast.makeText(this, "Cannot open project: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void refreshProjectTreeIfVisible() {
@@ -1471,6 +1541,7 @@ public class EditorActivity extends Activity {
         redoHistory.clear();
         updateUndoRedoButtons();
         filenameLabel.setText(file.getName());
+        if (filePathLabel != null) filePathLabel.setText("PATH  " + relativePath(file));
         updateLineNumbers(codeEditor.getText());
         codeEditor.setSelection(codeEditor.length());
         highlight(codeEditor.getText());
@@ -1714,6 +1785,16 @@ public class EditorActivity extends Activity {
         highlight(codeEditor.getText());
         updateLineNumbers(codeEditor.getText());
         updateUndoRedoButtons();
+    }
+
+    @Override
+    public void onBackPressed() {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Close project")
+            .setMessage("هل تريد إغلاق المشروع؟")
+            .setPositiveButton("موافق", (dialog, which) -> finish())
+            .setNegativeButton("إلغاء", (dialog, which) -> dialog.dismiss())
+            .show();
     }
 
     private void saveCurrentBuffer() {
