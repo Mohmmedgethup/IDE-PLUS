@@ -171,9 +171,14 @@ public class EditorActivity extends Activity {
         toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         toolbar.setTextDirection(View.TEXT_DIRECTION_LTR);
         toolbar.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        TextView drawerButton = label("☰", 22, Color.WHITE, true);
+        TextView backButton = label("‹", 30, Color.WHITE, true);
+        backButton.setGravity(Gravity.CENTER);
+        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(34), dp(46)));
+        backButton.setOnClickListener(v -> finish());
+
+        TextView drawerButton = label("☰", 21, Color.WHITE, true);
         drawerButton.setGravity(Gravity.CENTER);
-        toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(42), dp(46)));
+        toolbar.addView(drawerButton, new LinearLayout.LayoutParams(dp(38), dp(46)));
         drawerButton.setOnClickListener(v -> showDrawer());
 
         filenameLabel = label("", 14, Color.WHITE, true);
