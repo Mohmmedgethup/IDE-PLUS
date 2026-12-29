@@ -33,19 +33,19 @@ public class BuildManagerActivity extends Activity {
         TextView screenTitle=label("Build Manager",27,Color.WHITE,true);LinearLayout.LayoutParams screenTitleParams=new LinearLayout.LayoutParams(-1,-2);screenTitleParams.topMargin=dp(22);page.addView(screenTitle,screenTitleParams);
         page.addView(label("Build Android projects remotely with GitHub Actions.",14,0xff94a3b8,false));
         page.addView(label("SELECT PROJECT",12,0xff94a3b8,true));
-        projects=new Spinner(this);page.addView(projects);
+        projects=new Spinner(this);styleSpinner(projects);page.addView(projects);
         page.addView(label("BUILD VARIANT",12,0xff94a3b8,true));
-        variant=new Spinner(this);variant.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Debug","Release"}));page.addView(variant);
+        variant=new Spinner(this);variant.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Debug","Release"}));styleSpinner(variant);page.addView(variant);
         page.addView(label("GITHUB REPOSITORY (owner/name)",12,0xff94a3b8,true));
         repository=new EditText(this);repository.setSingleLine(true);repository.setText("Mohmmedgethup/IDE-PLUS");repository.setHint("owner/repository");styleInput(repository);page.addView(repository);
         page.addView(label("GITHUB TOKEN",12,0xff94a3b8,true));
         token=new EditText(this);token.setSingleLine(true);token.setHint("Contents: Read and write; Actions: Read and write");token.setInputType(129);styleInput(token);page.addView(token);
         page.addView(label("Token is used only for this build session and is not saved. Project files are uploaded to ideplus-projects/ in the selected repository.",12,0xff94a3b8,false));
-        build=new Button(this);build.setText("Build APK");page.addView(build);
-        install=new Button(this);install.setText("Install latest APK");install.setEnabled(false);page.addView(install);
-        status=label("Ready. Choose a project and enter your GitHub token.",13,Color.WHITE,false);page.addView(status);
+        build=new Button(this);build.setText("Build APK");build.setAllCaps(false);build.setTextSize(15);build.setTextColor(Color.WHITE);build.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(59,130,246)));page.addView(build,new LinearLayout.LayoutParams(-1,dp(52)));
+        install=new Button(this);install.setText("Install latest APK");install.setAllCaps(false);install.setTextColor(Color.WHITE);install.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(30,41,59)));install.setEnabled(false);page.addView(install,new LinearLayout.LayoutParams(-1,dp(50)));
+        status=label("Ready. Choose a project and enter your GitHub token.",13,Color.WHITE,false);status.setBackground(round(Color.rgb(23,35,56),dp(12)));status.setPadding(dp(14),dp(12),dp(14),dp(12));page.addView(status);
         page.addView(label("BUILD HISTORY",17,Color.WHITE,true));
-        history=label("",12,0xffcbd5e1,false);page.addView(history);loadHistory();
+        history=label("",12,0xffcbd5e1,false);history.setBackground(round(Color.rgb(23,35,56),dp(12)));history.setPadding(dp(14),dp(12),dp(14),dp(12));page.addView(history);loadHistory();
         setContentView(scroll);loadProjects();
         build.setOnClickListener(v->startBuild());
         install.setOnClickListener(v->installLatest());
@@ -110,6 +110,10 @@ public class BuildManagerActivity extends Activity {
         loadHistory();
     }
     private void loadHistory(){if(history!=null){String value=getPreferences(MODE_PRIVATE).getString("build_history","No builds yet.");history.setText(value);}}
+    private void styleSpinner(Spinner spinner){
+        spinner.setPadding(dp(12),dp(8),dp(12),dp(8));
+        spinner.setBackground(round(Color.rgb(23,35,56),dp(12)));
+    }
     private void styleInput(EditText input){
         input.setTextColor(Color.WHITE);input.setHintTextColor(0xff94a3b8);
         input.setBackground(round(Color.rgb(23,35,56),dp(12)));
