@@ -352,8 +352,21 @@ public class EditorActivity extends Activity {
         drawerContent.addView(heading);
         TextView root = label("⌂  " + projectRoot.getName(), 14, Color.rgb(96,165,250), true);
         root.setPadding(dp(8), dp(10), dp(8), dp(10));
+        root.setBackgroundColor(projectRoot.equals(selectedTreeItem)
+            ? Color.rgb(30, 58, 95) : Color.TRANSPARENT);
         drawerContent.addView(root);
-        root.setOnClickListener(v -> { hideDrawer(); });
+        root.setOnClickListener(v -> {
+            selectedTreeItem = projectRoot;
+            showDrawer();
+        });
+        root.setOnLongClickListener(v -> {
+            selectedTreeItem = projectRoot;
+            showFileActions(projectRoot);
+            return true;
+        });
+        // A long-press on unused drawer space is deliberately consumed without a menu.
+        drawerContent.setLongClickable(true);
+        drawerContent.setOnLongClickListener(v -> true);
         addTreeEntries(projectRoot, drawerContent, 0);
         boolean opening = drawer.getVisibility() != View.VISIBLE;
         drawer.animate().cancel();
@@ -707,7 +720,12 @@ public class EditorActivity extends Activity {
     }
 
     private void showNewComponentDialog(File directory) {
-        final File target = directory != null && directory.isDirectory() ? directory : projectRoot;
+        File requested = directory;
+        if (requested != null && requested.isFile()) requested = requested.getParentFile();
+        if (requested == null && selectedTreeItem != null) {
+            requested = selectedTreeItem.isDirectory() ? selectedTreeItem : selectedTreeItem.getParentFile();
+        }
+        final File target = requested != null && requested.isDirectory() ? requested : projectRoot;
         final String[] types = {"folder", "class", "interface", "enum", "generic class",
             "activity", "xml layout", "resource files", "kotlin", "txt", "json"};
         new android.app.AlertDialog.Builder(this).setTitle("New component in " + relativePath(target))
@@ -986,27 +1004,20 @@ public class EditorActivity extends Activity {
         }
 
         boolean kotlin = "kotlin".equals(type);
-        String pkg = readPackageFromProject();
+        // Respect the folder explicitly selected in the project tree. Do not silently
+        // redirect source files to MainActivity's package directory.
         File base = directory;
+        if (base != null && base.isFile()) base = base.getParentFile();
+        if (base == null && selectedTreeItem != null) {
+            base = selectedTreeItem.isDirectory() ? selectedTreeItem : selectedTreeItem.getParentFile();
+        }
         if ("xml".equals(type)) {
             base = getMainResDirectory();
             if (base == null) base = new File(projectRoot, "app/src/main/res");
             base = new File(base, "layout");
-        } else if (kotlin) {
-            File sourceRoot = new File(projectRoot, "app/src/main/kotlin");
-            if (!sourceRoot.isDirectory()) sourceRoot = new File(projectRoot, "src/main/kotlin");
-            if (!sourceRoot.isDirectory()) sourceRoot = new File(projectRoot, "app/src/main/java");
-            if (!sourceRoot.isDirectory()) sourceRoot = new File(projectRoot, "src/main/java");
-            base = new File(sourceRoot, pkg.replace(".", File.separator));
-        } else if (sourceType) {
-            base = findMainActivityDirectory();
-            if (base == null) {
-                Toast.makeText(this, "MainActivity source folder was not found. Create MainActivity first.", Toast.LENGTH_LONG).show();
-                return;
-            }
         }
-
-        if (base == null) base = directory != null ? directory : projectRoot;
+        if (base == null) base = projectRoot;
+        String pkg = packageForDirectory(base);
         try {
             String rootPath = projectRoot.getCanonicalPath();
             String basePath = base.getCanonicalPath();
@@ -1030,7 +1041,7 @@ public class EditorActivity extends Activity {
 
         String typeModifier = "public".equals(access) ? "public " : "";
         String memberModifier = ("protected".equals(access) || "private".equals(access)) ? access + " " : "";
-        String packageLine = "package " + pkg + ";\n\n";
+        String packageLine = pkg.isEmpty() ? "" : "package " + pkg + ";\n\n";
         String source;
         if ("xml".equals(type)) {
             source = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\" android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\">\n</LinearLayout>\n";
@@ -1039,7 +1050,8 @@ public class EditorActivity extends Activity {
         } else if ("json".equals(type)) {
             source = "{\n  \"name\": \"" + name + "\"\n}\n";
         } else if (kotlin) {
-            source = "package " + pkg + "\n\nclass " + name + " {\n}\n";
+            source = (pkg.isEmpty() ? "" : "package " + pkg + "\n\n") +
+                "class " + name + " {\n}\n";
         } else if ("interface".equals(type)) {
             source = packageLine + typeModifier + "interface " + name + " {\n}\n";
         } else if ("enum".equals(type)) {
@@ -1076,6 +1088,29 @@ public class EditorActivity extends Activity {
         if(dir.getPath().replace(File.separatorChar,'/').endsWith(suffix)){found[0]=dir;return;}
         File[] children=dir.listFiles(); if(children!=null)for(File f:children)if(f.isDirectory())findFolder(f,suffix,found);
     }
+    private String packageForDirectory(File directory) {
+        if (directory == null) return "";
+        String[] sourceRoots = {
+            "app/src/main/java", "app/src/main/kotlin",
+            "src/main/java", "src/main/kotlin"
+        };
+        try {
+            String target = directory.getCanonicalPath();
+            String project = projectRoot.getCanonicalPath();
+            for (String relativeRoot : sourceRoots) {
+                File sourceRoot = new File(projectRoot, relativeRoot);
+                String root = sourceRoot.getCanonicalPath();
+                if (target.equals(root)) return "";
+                if (target.startsWith(root + File.separator)) {
+                    String packagePath = target.substring(root.length() + 1);
+                    return packagePath.replace(File.separatorChar, '.');
+                }
+            }
+        } catch (IOException ignored) { }
+        // Files created outside a Java/Kotlin source root have no package declaration.
+        return "";
+    }
+
     private String readPackageFromProject() {
         File marker=new File(projectRoot,".ideplus-project");
         try { java.io.BufferedReader r=new java.io.BufferedReader(new java.io.FileReader(marker)); try {String line;while((line=r.readLine())!=null)if(line.startsWith("package="))return line.substring(8).trim();}finally{r.close();} } catch(Exception ignored){}
